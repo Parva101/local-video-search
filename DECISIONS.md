@@ -1,5 +1,11 @@
 # Project decisions
 
+## 2026-11-27: Serve the fine-tuned Qwen3-VL-4B LoRA adapter locally for interactive testing
+
+Status: user chose Option B (local 16 GB RTX 3080) over Option A (Sol A100 + SSH tunnel).
+
+Copy the Stage-7 pinned LoRA adapter (`b1789134a95bac01f6126e438691caca54c0ef85f983f9f9e30ba1a46089522c`) from Sol into `.codex-backups/finetune-data/runs/finetune-v1/adapter/` next to the already-downloaded `Qwen/Qwen3-VL-4B-Instruct` base (`ebb281ec70b05090aa6165b016eac8ec08e71b17`). Serve it locally on port `18361` with `scripts/serve_local_adapter.py` inside the existing `video-finetune-env` CUDA container (`transformers==5.6.2`, `peft==0.22.0`), verifying both base and adapter hashes at startup and returning `"model": "qwen3-vl-4b-adapter-v1"` without adding new application dependencies or pulling a separate serving image. Expose `QWEN_MODEL_ID` and `QWEN_REVISION` in `compose.yaml` so `api` and `worker` talk to the local adapter cleanly while keeping `.env` backed up and database/upload volumes untouched.
+
 ## 2026-11-06: Diagnose Gemma long-video indexing failure
 
 Status: diagnosed; prompt fix proposed, not approved or implemented. The existing failed job has not been restarted.

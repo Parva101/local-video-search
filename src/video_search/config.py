@@ -11,6 +11,8 @@ class Settings:
     model_cache: Path = Path("/models")
     qwen_base_url: str | None = None
     qwen_api_key: str | None = None
+    qwen_model_id: str | None = None
+    qwen_revision: str | None = None
     vision_provider: str = "qwen"
     voyager_api_key: str | None = None
     voyager_base_url: str = "https://openai.rc.asu.edu/v1"
@@ -42,6 +44,8 @@ class Settings:
             model_cache=Path(os.environ.get("MODEL_CACHE", "/models")),
             qwen_base_url=os.environ.get("QWEN_BASE_URL") or None,
             qwen_api_key=os.environ.get("QWEN_API_KEY") or None,
+            qwen_model_id=os.environ.get("QWEN_MODEL_ID") or None,
+            qwen_revision=os.environ.get("QWEN_REVISION") or None,
             vision_provider=os.environ.get("VISION_PROVIDER", "qwen"),
             voyager_api_key=os.environ.get("VOYAGER_API_KEY") or None,
             voyager_base_url=os.environ.get("VOYAGER_BASE_URL", "https://openai.rc.asu.edu/v1"),

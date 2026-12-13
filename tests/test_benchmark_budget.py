@@ -206,7 +206,7 @@ def test_refused_connection_consumes_a_reservation(tmp_path):
             assert gateway.attempts_used == 1
 
 
-@pytest.mark.parametrize("limit", [0, True, 1501])
+@pytest.mark.parametrize("limit", [0, True, 2001])
 def test_invalid_limits_do_not_create_a_ledger(tmp_path, limit):
     path = tmp_path / "calls.sqlite"
     with pytest.raises(ValueError):

@@ -36,8 +36,8 @@ class BudgetGateway:
     """Count each external attempt before sending it; never refund a reservation."""
 
     def __init__(self, ledger_path, limit, identity, upstream_client):
-        if type(limit) is not int or not 1 <= limit <= 1500 or not isinstance(identity, str) or not identity.strip():
-            raise ValueError("Budget needs a frozen identity and an integer limit within 1..1500")
+        if type(limit) is not int or not 1 <= limit <= 2000 or not isinstance(identity, str) or not identity.strip():
+            raise ValueError("Budget needs a frozen identity and an integer limit within 1..2000")
         self.ledger_path = Path(ledger_path)
         self.limit, self.identity, self.upstream = limit, identity, upstream_client
         self.token = secrets.token_urlsafe(32)

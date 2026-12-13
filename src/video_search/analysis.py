@@ -6,7 +6,12 @@ from video_search.vlm import Client, DEFAULT_SPEC, GEMMA_SPEC, VERIFICATION_SCHE
 
 
 def description_spec(settings=None):
-    spec = GEMMA_SPEC if settings is not None and settings.vision_provider == "gemma" else DEFAULT_SPEC
+    spec = GEMMA_SPEC if settings is not None and settings.vision_provider == "gemma" else dict(DEFAULT_SPEC)
+    if settings is not None and settings.vision_provider != "gemma":
+        # A pinned local serving revision or a hosted catalog model replaces the
+        # default identity; every recorded build then names the model it used.
+        spec.update({key: value for key, value in (("model_id", settings.qwen_model_id),
+                                                   ("revision", settings.qwen_revision)) if value is not None})
     return {**spec, "dimensions": 384, "embedding": TEXT_SPEC,
             "sampling_version": "eight-slots-sorted-actual-pts-v1",
             "runtime": "openai-structured-vision-v1"}
@@ -15,7 +20,7 @@ def description_spec(settings=None):
 def client(settings):
     if settings.vision_provider == "gemma":
         return Client(settings.voyager_base_url, settings.voyager_api_key, provider="gemma")
-    return Client(settings.qwen_base_url, settings.qwen_api_key)
+    return Client(settings.qwen_base_url, settings.qwen_api_key, settings.qwen_model_id, settings.qwen_revision)
 
 
 def source(settings, recording, check=None):

@@ -422,6 +422,24 @@ def test_hosted_gemma_rejects_other_or_missing_response_identity(model):
     assert error.value.details["gateway_request_id"] == "gateway-test-id"
 
 
+def test_hosted_qwen_alias_is_recorded_and_pinned_serving_stays_strict():
+    images, samples = frames()
+    alias = {**envelope(), "model": "qwen3-vl-32b-instruct"}
+    with endpoint([(200, alias)]) as (url, history):
+        hosted = Client(url, "test-key", "qwen3-vl-32b", "hosted-unpinned")
+        result = hosted.describe(images, samples, 10, 12)
+    assert result["_trace"]["model"] == "qwen3-vl-32b"
+    assert result["_trace"]["model_served"] == "qwen3-vl-32b-instruct"
+    assert history[0]["body"]["model"] == "qwen3-vl-32b"
+    other = {**envelope(), "model": "some-other-model"}
+    with endpoint([(200, other)]) as (url, _):
+        pinned = Client(url, "test-key")
+        with pytest.raises(VLMError) as error:
+            pinned.describe(images, samples, 10, 12)
+    assert error.value.code == "invalid_vlm_response"
+    assert "different model" in str(error.value.__cause__)
+
+
 def test_hosted_gemma_errors_keep_gateway_trace_and_redact_key():
     images, samples = frames()
     with endpoint([(400, {"error": "private-test-key"})], gateway_id="private-test-key") as (url, history):

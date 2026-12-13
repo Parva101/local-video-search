@@ -530,3 +530,71 @@ The integrator computes SHA-256 of this file and records it in
 `DECISIONS.md` under "Stage 7 protocol frozen". From that moment the
 protocol is frozen: sections 3, 5, 7 and 8 may not change before the run.
 A change after the run is a new protocol document, not a rerun.
+
+Original freeze: commit `06901bc`, SHA-256
+`403D07AF72016FB6CC3454594AB7FFBD5A224C2E1347A8F61DEFC9B19FD0C57B`.
+The two dated pre-run addenda below are the only changes to this file
+since that commit. Both were issued by the integrator before the first
+stage-7 inference call; the amended file is re-hashed and the new hash
+recorded in `DECISIONS.md` before the run.
+
+## Amendment 1 (2026-11-20, pre-run): hosted comparison arms
+
+User-directed, issued before any stage-7 inference call. Adds two hosted
+comparison arms from the live Voyager gateway catalog (verified with the
+existing gateway key by the integrator):
+
+- **H1 — hosted `qwen3-vl-32b`** ("Qwen3-VL 32B vision", 131072 context,
+  reasoning_effort none/low/up; use none). Identity pin: gateway catalog
+  model id `qwen3-vl-32b`, hosted and unpinned — the same disclosed limit
+  as arm H. Served through the app's OpenAI-compatible hosted request
+  path (the arm-H path), per arm settings.
+- **X — hosted `gpt-oss-120b`** (OpenAI open-weight 117B MoE,
+  vision-capable per the catalog). Identity pin: gateway catalog model id
+  `gpt-oss-120b`, hosted and unpinned, same disclosed limit.
+
+Both arms run the identical per-query protocol of section 5.1 on the same
+frozen queries and negatives, and each builds its own fresh description
+index over the 25 test videos (section 5.4 unchanged). Arms run
+sequentially in the fixed order. Thresholds T1–T6, all budgets, the
+metrics of section 7 and the claim-wording map of 7.3 are unchanged; the
+adapter's claim is still governed by T1–T6 with H as the hosted anchor,
+and H1 and X are reported as hosted comparison rows in the same results
+table.
+
+GPT-6.1 proper was, at amendment time, not on this gateway: no such
+model exists in the catalog, and that comparison stays blocked pending a
+user-provisioned key. It is excluded from this one-shot unless
+provisioned before the first inference call (it was: see Amendment 2).
+
+Ledger arithmetic, recomputed with section 8.2's own method for five arms
+(adding H1 and X): per arm ≈ 104 index + 138 verification + 40 negatives
+= 282; five arms = 1,410; probes 2 per arm = 10; subtotal 1,420; retry
+headroom 15% ≈ 213; worst case ≈ 1,633. Amended cap at that point: 1,650.
+
+## Amendment 2 (2026-11-20, pre-run): GPT-6.1 Sol arm via OpenRouter
+
+User-directed, issued before any stage-7 inference call, after the user
+provisioned a service key. Adds one hosted comparison arm:
+
+- **G — hosted `openai/gpt-6.1-sol`** via OpenRouter at
+  `https://openrouter.ai/api/v1` (OpenAI-compatible) with the
+  `CREATEAI_API_KEY` from the ignored `.env`. Vision-capable, 1.05M
+  context, reasoning_effort none/low/medium/high; use none for the
+  comparable baseline. Identity pin: model id `openai/gpt-6.1-sol`,
+  hosted and unpinned, same disclosed limit as arm H. Pricing disclosed
+  for cost accounting: $2/M input, $10/M output tokens.
+
+The arm runs the identical per-query protocol of section 5.1 through the
+app's OpenAI-compatible request path; all other budgets, thresholds,
+metrics and claim wording are unchanged, and G is reported as a hosted
+comparison row in the same table.
+
+Ledger arithmetic, recomputed with section 8.2's own method for six arms
+(A, B, H, H1, X, G): per arm ≈ 104 index + 138 verification + 40
+negatives = 282; six arms = 1,692; probes 2 per arm = 12; subtotal
+1,704; retry headroom 15% ≈ 255; worst case ≈ 1,959. **Amended campaign
+cap: 2,000 attempts.** The one-shot rule of 8.3 and every stop condition
+are unchanged; the ledger enforces 2,000 with the same never-refund
+reservation mechanism, and a cap hit still yields a partial report, never
+a cap raise.

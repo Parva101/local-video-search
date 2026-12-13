@@ -41,6 +41,27 @@ def test_hosted_and_upload_settings_from_env(tmp_path):
                    env=environment, check=True, capture_output=True, timeout=15)
 
 
+def test_pinned_qwen_identity_flows_into_spec_and_client(tmp_path):
+    pinned = Settings("unused", tmp_path, qwen_base_url="http://127.0.0.1:9/v1", qwen_api_key="key",
+                      qwen_model_id="Qwen/Qwen3-VL-4B-Instruct", qwen_revision="ebb281ec70b05090aa6165b016eac8ec08e71b17")
+    spec = analysis.description_spec(pinned)
+    assert spec["model_id"] == "Qwen/Qwen3-VL-4B-Instruct"
+    assert spec["revision"] == "ebb281ec70b05090aa6165b016eac8ec08e71b17"
+    assert spec["prompt_version"] == DEFAULT_SPEC["prompt_version"]
+    assert spec != analysis.description_spec(Settings("unused", tmp_path))
+    upstream = analysis.client(pinned)
+    assert upstream.model_id == "Qwen/Qwen3-VL-4B-Instruct"
+    assert upstream.revision == "ebb281ec70b05090aa6165b016eac8ec08e71b17"
+    assert upstream.endpoint == "http://127.0.0.1:9/v1/chat/completions"
+    hosted = Settings("unused", tmp_path, qwen_base_url="http://127.0.0.1:9/v1", qwen_model_id="qwen3-vl-32b",
+                      qwen_revision="hosted-unpinned")
+    assert analysis.client(hosted).model_id == "qwen3-vl-32b"
+    partial = Settings("unused", tmp_path, qwen_model_id="qwen3-vl-32b")
+    spec = analysis.description_spec(partial)
+    assert spec["model_id"] == "qwen3-vl-32b"
+    assert spec["revision"] == DEFAULT_SPEC["revision"]
+
+
 def test_invalid_provider_and_upload_limit_fail(tmp_path):
     with pytest.raises(ValueError, match="VISION_PROVIDER"):
         Settings("unused", tmp_path, vision_provider="auto")

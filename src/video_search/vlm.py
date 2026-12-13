@@ -260,8 +260,18 @@ class Client:
                 raise ValueError("Vision response must contain an assistant message")
             if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
                 raise ValueError("Vision response was truncated or refused")
-            if envelope.get("model", None if self.provider == "gemma" else self.model_id) != self.model_id:
-                raise ValueError("Vision endpoint returned a different model")
+            served_model = envelope.get("model")
+            if self.provider == "gemma":
+                if served_model != self.model_id:
+                    raise ValueError("Vision endpoint returned a different model")
+            elif served_model is not None and served_model != self.model_id:
+                if self.revision != "hosted-unpinned":
+                    raise ValueError("Vision endpoint returned a different model")
+                # A hosted catalog id can map to a different served name on the
+                # gateway. The served identity is recorded on every trace instead
+                # of failing the call; pinned serving stays strictly checked.
+                logger.warning("vlm_hosted_model_alias", extra={"fields": {
+                    "params": params, "served_model": self._clean(served_model), "model": self.model_id}})
             content = choice["message"]["content"]
             if not isinstance(content, str):
                 raise ValueError("Vision content must be JSON text")
@@ -270,6 +280,7 @@ class Client:
             raise VLMError("invalid_vlm_response", "Vision response did not match the required schema", **details) from exc
         data["_trace"] = {"request_id": request_id, "upstream_request_id": upstream_id,
                           "gateway_request_id": gateway_id, "model": self.model_id,
+                          "model_served": self._clean(envelope.get("model")) if isinstance(envelope, dict) else None,
                           "revision": self.revision, "usage": envelope.get("usage", {}),
                           "prompt_version": prompt_version or (GEMMA_VERIFICATION_PROMPT_VERSION if self.provider == "gemma" and task == "verify" else self.spec["prompt_version"]),
                           "structured_output_policy": self.spec["structured_output_policy"],
