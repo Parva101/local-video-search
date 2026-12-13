@@ -305,8 +305,12 @@ byId("upload-form").addEventListener("submit", async (event) => {
 
 function updatePolicyOptions() {
   const blocked = Boolean(state.queryImage);
+  const grounding = Boolean(state.config?.grounding_enabled);
   for (const option of byId("search-policy").options) {
-    option.disabled = blocked && (option.value === "reranked" || option.value === "extent");
+    if (option.value === "grounded") {
+      option.hidden = !grounding;
+      option.disabled = !grounding || blocked;
+    } else option.disabled = blocked && (option.value === "reranked" || option.value === "extent");
     if (option.disabled && option.selected) byId("search-policy").value = "adaptive";
   }
 }
@@ -439,6 +443,32 @@ function answerCard(candidate, checked, rank) {
   return card;
 }
 
+function groundingCard(grounded, rank) {
+  const card = node("article", "answer-card");
+  const top = node("div", "answer-top");
+  const labels = {match: "Moment found by the video model", no_match: "Video model: not present in this span", insufficient_evidence: "Not enough evidence"};
+  top.append(node("span", "answer-label", `Grounded span ${rank}`), node("span", `status-pill ${grounded.status}`, labels[grounded.status]));
+  card.append(top);
+  const reasons = {decided_present: "The video model placed the moment in this span.", rescued_by_verifier: "The video model hesitated; a frame check confirmed the located moment."};
+  if (reasons[grounded.reason]) card.append(node("p", "answer-observation", reasons[grounded.reason]));
+  const times = node("div", "answer-times");
+  const interval = grounded.interval || {start_seconds: grounded.start_seconds, end_seconds: grounded.end_seconds};
+  const time = node("button", "timestamp", `▶ ${timeLabel(interval.start_seconds)}–${timeLabel(interval.end_seconds)}`);
+  time.type = "button";
+  time.setAttribute("aria-label", `Open source video from ${timeLabel(interval.start_seconds)} to ${timeLabel(interval.end_seconds)}`);
+  time.addEventListener("click", () => playAt(grounded.media_url, interval.start_seconds, interval.end_seconds));
+  times.append(time);
+  card.append(times);
+  const details = node("details", "answer-details");
+  details.append(node("summary", "", "Model replies & grounded span"));
+  details.append(node("p", "", `Span ${timeLabel(grounded.start_seconds)}–${timeLabel(grounded.end_seconds)} sent as one clip. Grounding ID: ${grounded.id}.`));
+  details.append(node("p", "", `When: “${grounded.replies.localize.text}” · Present? “${grounded.replies.decide.text}”`));
+  if (grounded.rescue_verification_id) details.append(node("p", "", `Frame check ID: ${grounded.rescue_verification_id}.`));
+  if (grounded.interval?.clamped_to_clip) details.append(node("p", "", "The model's end time ran past the span and was cut to the span end."));
+  card.append(details);
+  return card;
+}
+
 function eventCard(proposal, checked) {
   const card = node("article", "answer-card");
   card.append(node("h3", "", "Event span estimate"));
@@ -542,12 +572,13 @@ byId("query-form").addEventListener("submit", async (event) => {
     const method = byId("search-policy").value;
     const imageMethod = image && (method === "reranked" || method === "extent");
     const scope = scopeDates(query);
-    const payload = {query, path: image ? "hybrid" : "description", ...target, limit: 12, max_checks: 3, policy: imageMethod ? "adaptive" : method === "extent" ? "extent" : method === "ranked" ? "ranked" : "adaptive", rerank: !image && (method === "reranked" || method === "extent"), ...(image ? {image_base64: image} : {}), ...((scope.start || scope.end) ? {start_date: scope.start, end_date: scope.end} : {})};
+    const payload = {query, path: image ? "hybrid" : "description", ...target, limit: 12, max_checks: 3, policy: imageMethod ? "adaptive" : method === "extent" ? "extent" : method === "ranked" ? "ranked" : method === "grounded" ? "grounded" : "adaptive", rerank: !image && (method === "reranked" || method === "extent"), ...(image ? {image_base64: image} : {}), ...((scope.start || scope.end) ? {start_date: scope.start, end_date: scope.end} : {})};
     const result = await post("/evidence-search", payload);
     if (!result.checks.length) {
       byId("answer-list").append(node("p", "empty-small", "No indexed candidates were returned. This does not prove the event is absent from the video."));
     }
     for (const [index, step] of result.checks.entries()) {
+      if (step.grounding) { byId("answer-list").append(groundingCard(step.grounding, index + 1)); continue; }
       const card = answerCard(step.candidate, step.verification, index + 1);
       if (step.reason === "dense_refinement") card.append(node("p", "small muted", "Follow-up: a closer check of an uncertain moment."));
       byId("answer-list").append(card);
@@ -557,9 +588,9 @@ byId("query-form").addEventListener("submit", async (event) => {
       if (!source) throw new Error("An event estimate has no matching source check.");
       byId("answer-list").append(eventCard(proposal, source.verification));
     }
-    const stops = {match_found: "A match was found in the checked frames.", event_bounded: "The model estimated both event edges.", query_incomplete: "Only part of the query has visual support.", event_unresolved: "Event edges remain unresolved.", scope_exhausted: "No more footage is available in this search scope.", budget_exhausted: "The source-check limit was reached.", candidates_exhausted: "No more candidates remain in this search."};
+    const stops = {match_found: result.policy === "grounded" ? "The video model found the moment." : "A match was found in the checked frames.", event_bounded: "The model estimated both event edges.", query_incomplete: "Only part of the query has visual support.", event_unresolved: "Event edges remain unresolved.", scope_exhausted: "No more footage is available in this search scope.", budget_exhausted: "The source-check limit was reached.", candidates_exhausted: "No more candidates remain in this search."};
     if (!Object.hasOwn(stops, result.stop_reason)) throw new Error("The server returned an unknown stop reason.");
-    byId("query-progress").textContent = `${stops[result.stop_reason]} Checked ${result.budget.frames} frames in ${result.budget.calls} source ${result.budget.calls === 1 ? "check" : "checks"}. This is not a full-video review.${scope.mode !== "all" ? ` Time scope: ${scope.start || "…"}${scope.end && scope.end !== scope.start ? ` to ${scope.end}` : ""}${scope.fromText ? " (detected in your question)" : ""}. Recordings without a capture date were skipped.` : ""}`;
+    byId("query-progress").textContent = `${stops[result.stop_reason]} ${result.policy === "grounded" ? `Grounded ${result.budget.groundings} ${result.budget.groundings === 1 ? "span" : "spans"} with ${result.budget.calls} model calls.` : `Checked ${result.budget.frames} frames in ${result.budget.calls} source ${result.budget.calls === 1 ? "check" : "checks"}.`} This is not a full-video review.${scope.mode !== "all" ? ` Time scope: ${scope.start || "…"}${scope.end && scope.end !== scope.start ? ` to ${scope.end}` : ""}${scope.fromText ? " (detected in your question)" : ""}. Recordings without a capture date were skipped.` : ""}`;
     const download = node("button", "secondary", "Save search trace");
     download.type = "button";
     download.addEventListener("click", () => {
@@ -578,8 +609,9 @@ byId("query-form").addEventListener("submit", async (event) => {
 async function start() {
   try {
     state.config = await api("/app-config");
+    updatePolicyOptions();
     state.selected = localStorage.getItem("video-search-selected");
-    byId("model-name").textContent = `ASU · ${state.config.model}`;
+    byId("model-name").textContent = `Model · ${state.config.model}`;
     byId("file-note").textContent = `Video files · up to ${(state.config.upload_max_bytes / 1073741824).toFixed(0)} GB per upload`;
     if (!state.config.uploads_enabled) showError("upload-error", "Uploads are not enabled. Check the server upload storage and model settings.");
     await refresh();

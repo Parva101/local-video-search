@@ -6,8 +6,8 @@
   <meta name="color-scheme" content="light">
   <title>Local Video Search</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/app.css?v=0.7">
-  <script src="/static/app.js?v=0.7" defer></script>
+  <link rel="stylesheet" href="/static/app.css?v=0.8">
+  <script src="/static/app.js?v=0.8" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -31,7 +31,7 @@
           <div id="upload-progress-wrap" class="upload-progress" hidden><label for="upload-progress" id="upload-progress-label">Uploading</label><progress id="upload-progress" max="100" value="0"></progress></div>
           <p id="upload-message" class="small status-message" role="status" aria-live="polite"></p>
           <div id="upload-error" class="error" role="alert" hidden></div>
-          <p class="privacy-note">The video stays on this computer. Selected frames are sent to ASU’s hosted model for indexing and answers.</p>
+          <p class="privacy-note">The video stays on this computer. Selected frames (and short clips, for grounding) go only to the model endpoints configured on this server.</p>
         </section>
         <section class="recordings-section" aria-labelledby="library-heading">
           <div class="section-heading library-heading"><h2 id="library-heading">Your videos</h2><span id="library-count" class="count">0</span><button id="file-dates-button" class="secondary small-button" type="button" title="Set capture dates from each file's modification time for recordings that have no date yet.">Use file dates</button></div>
@@ -60,6 +60,7 @@
               <option value="reranked">Local reranking and follow-up checks (experimental)</option>
               <option value="extent">Event start and end with local reranking (experimental)</option>
               <option value="ranked">Ranked results (baseline)</option>
+              <option value="grounded" hidden disabled>Find the exact moment with the video model</option>
             </select>
             <p id="policy-note" class="small muted">All methods use up to three source checks. Event search can check nearby frames to estimate the start and end.</p>
             <label for="time-scope" class="small">Time scope</label>

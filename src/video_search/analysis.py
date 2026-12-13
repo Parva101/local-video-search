@@ -2,7 +2,8 @@
 
 from video_search import frames, media, store
 from video_search.text_encoder import SPEC as TEXT_SPEC
-from video_search.vlm import Client, DEFAULT_SPEC, GEMMA_SPEC, VERIFICATION_SCHEMA_VERSION
+from video_search import grounding
+from video_search.vlm import Client, DEFAULT_SPEC, GEMMA_SPEC, VERIFICATION_SCHEMA_VERSION, VLMError
 
 
 def description_spec(settings=None):
@@ -20,7 +21,8 @@ def description_spec(settings=None):
 def client(settings):
     if settings.vision_provider == "gemma":
         return Client(settings.voyager_base_url, settings.voyager_api_key, provider="gemma")
-    return Client(settings.qwen_base_url, settings.qwen_api_key, settings.qwen_model_id, settings.qwen_revision)
+    return Client(settings.qwen_base_url, settings.qwen_api_key, settings.qwen_model_id, settings.qwen_revision,
+                  schema_root=settings.vision_schema_root)
 
 
 def source(settings, recording, check=None):
@@ -129,3 +131,32 @@ def inspect_extent(settings, recording, query, start, end, anchor=None, *, polic
     finally:
         for image in images:
             image.close()
+
+
+def verifier_configured(settings):
+    return bool(settings.voyager_api_key) if settings.vision_provider == "gemma" else bool(settings.qwen_base_url)
+
+
+def ground(settings, recording, query, start, end):
+    """Run the grounded harness on [start, end) of one recording and save the run."""
+    if settings.grounding_rescue == "verify" and not verifier_configured(settings):
+        raise VLMError("vlm_not_configured", "GROUNDING_RESCUE=verify needs a configured vision verifier; "
+                       "configure one or set GROUNDING_RESCUE=off")
+    model = grounding.GroundingClient(settings.grounding_base_url, settings.grounding_api_key,
+                                      settings.grounding_model_id, settings.grounding_revision)
+    duration = recording["metadata"]["duration_seconds"]
+    path = source(settings, recording)
+    clip = grounding.encode_clip(path, recording["metadata"], start, end)
+
+    def rescue(interval):
+        rescue_start, rescue_end = grounding.rescue_window(interval, duration)
+        return verify(settings, recording, query, rescue_start, rescue_end, context=0)
+
+    result = grounding.ground_clip(model, clip, query, start, end, rescue if settings.grounding_rescue == "verify" else None)
+    source(settings, recording)
+    grounding_id = store.save_grounding(settings.database_url, str(recording["id"]), query, start, end,
+                                        grounding.spec(settings, settings.grounding_rescue), result)
+    return {"id": grounding_id, "recording_id": str(recording["id"]), "query": query,
+            "start_seconds": start, "end_seconds": end, **result, "checked_by_model": True,
+            "media_url": f"/recordings/{recording['id']}/media",
+            "scope_note": "One interval from a video grounding model; a match is evidence to check, and no_match does not prove absence."}

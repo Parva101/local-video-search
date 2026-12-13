@@ -12,7 +12,7 @@ RUN python -c "import tomllib; p=tomllib.load(open('pyproject.toml','rb'))['proj
 
 FROM dependencies AS app
 COPY src ./src
-COPY scripts/prepare_charades.py scripts/run_charades.py scripts/evaluate_retrieval.py ./scripts/
+COPY scripts/prepare_charades.py scripts/run_charades.py scripts/evaluate_retrieval.py scripts/navmr_run.py scripts/navmr_score.py ./scripts/
 RUN pip install --no-cache-dir --no-deps --no-build-isolation . \
     && useradd --create-home --uid 10001 app && mkdir -p /models /uploads /uploaded-media \
     && chown app:app /models /uploads /uploaded-media

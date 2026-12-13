@@ -101,6 +101,21 @@ class Verification(RootModel[MatchVerification | NonMatchVerification]):
     pass
 
 
+class VerificationObject(BaseModel):
+    """Object-rooted request schema for strict OpenAI-style endpoints, which reject a union root.
+
+    The reply has the same three fields; `Verification` still validates every reply, so the
+    status/interval coupling is enforced locally even when the endpoint cannot express it.
+    """
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+    status: Literal["match", "no_match", "insufficient_evidence"]
+    intervals: list[Interval] = Field(max_length=8)
+    observation: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1200)]
+
+
+SCHEMA_ROOTS = ("union", "object")
+
+
 class ExtentEvidence(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     query_support: Literal["all", "partial", "unknown"]
@@ -129,9 +144,11 @@ class _RejectRedirects(HTTPRedirectHandler):
 
 class Client:
     def __init__(self, base_url: str, api_key: str | None = None, model_id: str | None = None,
-                 revision: str | None = None, *, provider: str = "qwen"):
+                 revision: str | None = None, *, provider: str = "qwen", schema_root: str = "union"):
         if provider not in {"qwen", "gemma"}:
             raise VLMError("invalid_configuration", "Vision provider must be qwen or gemma")
+        if schema_root not in SCHEMA_ROOTS or (provider == "gemma" and schema_root != "union"):
+            raise VLMError("invalid_configuration", "Verification schema root must be union or object (object for the qwen provider only)")
         spec = GEMMA_SPEC if provider == "gemma" else DEFAULT_SPEC
         model_id = spec["model_id"] if model_id is None else model_id
         revision = spec["revision"] if revision is None else revision
@@ -157,9 +174,13 @@ class Client:
         self.model_id = model_id
         self.revision = revision
         self.provider = provider
+        self.schema_root = schema_root
         self.timeout = 600 if provider == "gemma" else 180
         self.opener = build_opener(ProxyHandler({}), _RejectRedirects())
         self.spec = {**spec, "model_id": model_id, "revision": revision}
+        if schema_root == "object":
+            # Only verification requests change; record it so traces name the contract sent.
+            self.spec["verification_schema_root"] = "object"
 
     def _clean(self, text):
         if isinstance(text, dict):
@@ -191,7 +212,9 @@ class Client:
                             {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")}}])
         return content, digests
 
-    def _call(self, task, images, samples, start, end, instruction, schema, *, prompt_version=None):
+    def _call(self, task, images, samples, start, end, instruction, schema, *, prompt_version=None, request_schema=None):
+        """Send `request_schema` (default `schema`) to the endpoint; always validate the reply with `schema`."""
+        request_schema = request_schema or schema
         frames, digests = self._frames(images, samples, start, end)
         request_id = str(uuid4())
         params = {"model": self.model_id, "task": task, "frame_count": len(images), "start_seconds": start, "end_seconds": end}
@@ -200,7 +223,7 @@ class Client:
                   f"All times are source-relative seconds within [{start}, {end}). " + instruction)
         payload = {"model": self.model_id, "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}, *frames]}],
                    "temperature": 0, "seed": 0, "max_tokens": self.spec["description_max_tokens" if task == "describe" else "verification_max_tokens"],
-                   "response_format": {"type": "json_schema", "json_schema": {"name": task, "strict": True, "schema": schema.model_json_schema()}}}
+                   "response_format": {"type": "json_schema", "json_schema": {"name": task, "strict": True, "schema": request_schema.model_json_schema()}}}
         headers = {"Content-Type": "application/json", "X-Request-ID": request_id}
         if self.provider == "gemma":
             payload["reasoning_effort"] = "none"
@@ -285,7 +308,7 @@ class Client:
                           "prompt_version": prompt_version or (GEMMA_VERIFICATION_PROMPT_VERSION if self.provider == "gemma" and task == "verify" else self.spec["prompt_version"]),
                           "structured_output_policy": self.spec["structured_output_policy"],
                           "system_fingerprint": envelope.get("system_fingerprint"),
-                          "schema_sha256": hashlib.sha256(json.dumps(schema.model_json_schema(), sort_keys=True).encode()).hexdigest(),
+                          "schema_sha256": hashlib.sha256(json.dumps(request_schema.model_json_schema(), sort_keys=True).encode()).hexdigest(),
                           "frame_sha256": digests, "http_status": status, "http_attempts": attempt + 1,
                           "elapsed_seconds": time.perf_counter()-started}
         data = self._clean(data)
@@ -306,7 +329,8 @@ class Client:
                           "Use insufficient_evidence when frame gaps, occlusion, or missing detail prevent a decision. "
                           "For matches give supported intervals inside the provided bounds, not the whole window by default. "
                           "Use equal start_seconds and end_seconds for one observed instant. Do not invent duration from one frame. Return the required JSON object."
-                          + (GEMMA_VERIFICATION_INSTRUCTION if self.provider == "gemma" else ""), Verification)
+                          + (GEMMA_VERIFICATION_INSTRUCTION if self.provider == "gemma" else ""), Verification,
+                          request_schema=VerificationObject if self.schema_root == "object" else None)
         if any(not start <= item["start_seconds"] <= item["end_seconds"] <= end for item in data["intervals"]):
             raise VLMError("invalid_vlm_interval", "Vision result is outside the inspected source interval",
                            params={"model": self.model_id, "task": "verify", "frame_count": len(images), "start_seconds": start, "end_seconds": end},
@@ -315,6 +339,7 @@ class Client:
                            upstream_request_id=data["_trace"]["upstream_request_id"],
                            gateway_request_id=data["_trace"]["gateway_request_id"])
         data["_trace"]["verification_schema_version"] = VERIFICATION_SCHEMA_VERSION
+        data["_trace"]["verification_schema_root"] = self.schema_root
         return data
 
     def inspect_extent(self, query, images, samples, start, end, anchor_index=None):

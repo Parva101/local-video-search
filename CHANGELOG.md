@@ -2,6 +2,13 @@
 
 All notable changes to Local Video Search. Dates are 2026 (America/Phoenix).
 
+## 0.3.0 — grounding release
+
+- Find the exact moment: `POST /ground` and the `grounded` evidence-search policy send one short clip to a video model (any OpenAI-compatible endpoint with `video_url` input; tested with Qwen3-VL-32B-Instruct). The harness asks *when* and, separately, *whether*; the answer can be "not present". When the video model refuses a moment it also located, the frame verifier can take a second look (`GROUNDING_RESCUE`). Results are saved (`GET /groundings/{id}`); schema v8 adds `grounding_runs`.
+- Strict OpenAI-style endpoints: `VISION_SCHEMA_ROOT=object` sends a flat verification schema and still enforces the status/interval rules locally.
+- NA-VMR benchmark harness (`scripts/navmr_run.py`, `scripts/navmr_score.py`): resumable, ledgered, append-only, with video-grouped bootstrap intervals and paired comparisons.
+- Short README; the full reference moved to `docs/REFERENCE.md`. Commented `.env.example`.
+
 ## 0.2.0 — product completion release
 
 - Reference-image questions: `image_base64` on `/search` and `/evidence-search`, pinned SigLIP2 image space, `unit-sum-text-image-l2-v1` recipe; browser attach control.

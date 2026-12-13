@@ -20,7 +20,7 @@ from video_search.config import Settings
 from video_search.log import configure_logging
 from video_search import frames, media, speech, store, uploads
 from video_search.encoder import EncoderError, SPEC, get_encoder
-from video_search import analysis, evidence, extent
+from video_search import analysis, evidence, extent, grounding
 from video_search.text_encoder import get_text_encoder
 from video_search.vlm import VLMError
 
@@ -79,7 +79,7 @@ class EvidenceSearchRequest(SearchRequest):
     limit: int = Field(default=12, ge=1, le=24)
     path: Literal["visual", "description", "hybrid"] = "description"
     max_checks: int = Field(default=3, ge=1, le=6, strict=True)
-    policy: Literal["ranked", "adaptive", "extent", "uniform_extent"] = "adaptive"
+    policy: Literal["ranked", "adaptive", "extent", "uniform_extent", "grounded"] = "adaptive"
     spend_budget: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
@@ -103,6 +103,22 @@ class VerificationRequest(BaseModel):
             raise ValueError("Query must contain text")
         if not 0 < self.end_seconds-self.start_seconds <= 30:
             raise ValueError("Verification requires an interval longer than zero and at most 30 seconds")
+        return self
+
+
+class GroundingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    recording_id: UUID
+    query: str = Field(min_length=1, max_length=1000)
+    start_seconds: float = Field(default=0, ge=0)
+    end_seconds: float | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def valid_span(self):
+        if not self.query.strip():
+            raise ValueError("Query must contain text")
+        if self.end_seconds is not None and not 0 < self.end_seconds - self.start_seconds <= grounding.MAX_CLIP_SECONDS:
+            raise ValueError("Grounding requires a span longer than zero and at most 180 seconds")
         return self
 
 
@@ -176,7 +192,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         store.bind_library(app.state.settings.database_url, app.state.settings.library_identity)
         yield
 
-    app = FastAPI(title="Local Video Search", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Local Video Search", version="0.3.0", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
     static_root = Path(__file__).with_name("static")
     app.mount("/static", StaticFiles(directory=static_root), name="static")
@@ -253,6 +269,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         spec = analysis.description_spec(config)
         return {"model": spec["model_id"], "description_config_key": store._description_key(spec),
                 "uploads_enabled": config.upload_write_root is not None,
+                "grounding_enabled": config.grounding_base_url is not None,
+                "grounding_max_seconds": grounding.MAX_CLIP_SECONDS,
                 "upload_max_bytes": config.upload_max_bytes}
 
     @app.post("/uploads", status_code=202)
@@ -511,6 +529,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return analysis.verify(request.app.state.settings, recording, body.query, body.start_seconds,
                                body.end_seconds, body.context_seconds)
 
+    @app.post("/ground")
+    def ground(body: GroundingRequest, request: Request):
+        config = request.app.state.settings
+        if not config.grounding_base_url:
+            raise HTTPException(503, "Grounding is not configured; set GROUNDING_BASE_URL and GROUNDING_MODEL_ID")
+        recording = recording_or_404(request, body.recording_id)
+        duration = recording["metadata"]["duration_seconds"]
+        end = duration if body.end_seconds is None else body.end_seconds
+        if end > duration or body.start_seconds >= end:
+            raise HTTPException(422, "Grounding span leaves the source recording")
+        if end - body.start_seconds > grounding.MAX_CLIP_SECONDS:
+            raise HTTPException(422, "Grounding covers at most 180 seconds; pass start_seconds and end_seconds")
+        return analysis.ground(config, recording, body.query.strip(), body.start_seconds, end)
+
+    @app.get("/groundings/{grounding_id}")
+    def grounding_run(grounding_id: UUID, request: Request):
+        item = store.get_grounding(request.app.state.settings.database_url, str(grounding_id))
+        if item is None:
+            raise HTTPException(404, "Grounding not found")
+        return item
+
     @app.get("/verifications/{verification_id}")
     def verification(verification_id: UUID, request: Request):
         item = store.get_verification(request.app.state.settings.database_url, str(verification_id))
@@ -620,19 +659,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def evidence_search(body: EvidenceSearchRequest, request: Request):
         started = time.perf_counter()
         retrieved = search(SearchRequest(**body.model_dump(exclude={"max_checks", "policy", "spend_budget"})), request)
-        checker = extent.check_candidates if body.policy in {"extent", "uniform_extent"} else evidence.check_candidates
-        options = {"spend_budget": body.spend_budget} if body.policy in {"extent", "uniform_extent"} else {}
-        checked = checker(
-            request.app.state.settings, body.query, retrieved["results"], body.max_checks, body.policy,
-            body.start_seconds, body.end_seconds, **options,
-        )
+        if body.policy == "grounded":
+            if not request.app.state.settings.grounding_base_url:
+                raise HTTPException(503, "Grounding is not configured; set GROUNDING_BASE_URL and GROUNDING_MODEL_ID")
+            checked = evidence.ground_candidates(request.app.state.settings, body.query, retrieved["results"], body.max_checks,
+                                                 body.start_seconds, body.end_seconds)
+        else:
+            checker = extent.check_candidates if body.policy in {"extent", "uniform_extent"} else evidence.check_candidates
+            options = {"spend_budget": body.spend_budget} if body.policy in {"extent", "uniform_extent"} else {}
+            checked = checker(
+                request.app.state.settings, body.query, retrieved["results"], body.max_checks, body.policy,
+                body.start_seconds, body.end_seconds, **options,
+            )
         checked["retrieval"] = retrieved
         checked["request_id"] = request.state.request_id
         checked["elapsed_seconds"] = time.perf_counter() - started
         logging.getLogger("video_search").info("evidence_search", extra={"fields": {
             "request_id": request.state.request_id, "policy_version": checked["policy_version"],
             "stop_reason": checked["stop_reason"], "budget": checked["budget"],
-            "verification_ids": [item["verification"]["id"] for item in checked["checks"]],
+            "verification_ids": [item["verification"]["id"] for item in checked["checks"] if "verification" in item],
+            "grounding_ids": [item["grounding"]["id"] for item in checked["checks"] if "grounding" in item],
             "elapsed_seconds": checked["elapsed_seconds"],
         }})
         return checked

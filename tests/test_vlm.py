@@ -688,3 +688,35 @@ def test_frame_order_and_nonfinite_times_fail_before_network():
 def test_verification_schema_rejects_conflicting_or_nonfinite_evidence(data):
     with pytest.raises(ValueError):
         Verification.model_validate(data)
+
+
+def test_object_schema_root_sends_object_and_still_enforces_status_coupling():
+    images, samples = frames()
+    match = {"status": "match", "intervals": [{"start_seconds": 10.5, "end_seconds": 11.5}],
+             "observation": "The red object is visible."}
+    with endpoint([(200, envelope(match))]) as (url, history):
+        result = Client(url, schema_root="object").verify("find the red object", images, samples, 10, 12)
+    sent = history[0]["body"]["response_format"]["json_schema"]["schema"]
+    assert sent["type"] == "object" and "anyOf" not in sent
+    assert sent["required"] == ["status", "intervals", "observation"]
+    assert result["status"] == "match" and result["_trace"]["verification_schema_root"] == "object"
+    # The flat request schema cannot express the coupling; local validation still rejects it.
+    for bad in ({"status": "match", "intervals": [], "observation": "x"},
+                {"status": "no_match", "intervals": [{"start_seconds": 10.5, "end_seconds": 11.0}], "observation": "x"}):
+        with endpoint([(200, envelope(bad))]) as (url, _):
+            with pytest.raises(VLMError) as error:
+                Client(url, schema_root="object").verify("find the red object", images, samples, 10, 12)
+        assert error.value.code == "invalid_vlm_response"
+
+
+def test_default_schema_root_is_unchanged_union_and_invalid_roots_fail():
+    images, samples = frames()
+    answer = {"status": "no_match", "intervals": [], "observation": "Nothing red moves."}
+    with endpoint([(200, envelope(answer))]) as (url, history):
+        result = Client(url).verify("find motion", images, samples, 10, 12)
+    assert "anyOf" in history[0]["body"]["response_format"]["json_schema"]["schema"]
+    assert result["_trace"]["verification_schema_root"] == "union"
+    with pytest.raises(VLMError):
+        Client("http://127.0.0.1:1/v1", schema_root="tree")
+    with pytest.raises(VLMError):
+        Client("http://127.0.0.1:1/v1", "key", provider="gemma", schema_root="object")

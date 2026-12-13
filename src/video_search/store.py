@@ -13,7 +13,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 
 class LeaseLost(RuntimeError):
@@ -38,12 +38,12 @@ def init_db(database_url):
             (1,),
         )
         version = conn.execute("SELECT version FROM schema_version").fetchone()["version"]
-        if version not in (1, 2, 3, 4, 5, 6, SCHEMA_VERSION):
+        if version not in (1, 2, 3, 4, 5, 6, 7, SCHEMA_VERSION):
             raise RuntimeError(f"Unsupported schema version {version}; expected {SCHEMA_VERSION}")
         conn.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
         for target, filename in ((2, "002_visual.sql"), (3, "003_descriptions.sql"), (4, "004_uploads.sql"),
                                  (5, "005_capture_date.sql"), (6, "006_transcripts.sql"),
-                                 (7, "007_performance.sql")):
+                                 (7, "007_performance.sql"), (8, "008_grounding.sql")):
             if version < target:
                 conn.execute(Path(__file__).with_name("migrations").joinpath(filename).read_text(encoding="utf-8"))
                 conn.execute("UPDATE schema_version SET version = %s", (target,))
@@ -750,6 +750,30 @@ def save_verification(database_url, recording_id, query, start, end, spec, sampl
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
                      (result_id, recording_id, query, start, end, Jsonb(spec), Jsonb(samples), Jsonb(response)))
         return result_id
+
+
+def save_grounding(database_url, recording_id, query, start, end, spec, response):
+    if not isinstance(query, str) or not 1 <= len(query.strip()) <= 1000 or not isinstance(spec, dict) or not isinstance(response, dict):
+        raise ValueError("Grounding needs a query, specification, and JSON response")
+    if not all(math.isfinite(value) for value in (start, end)) or not 0 <= start < end:
+        raise ValueError("Grounding span must be a finite, ordered interval")
+    with _connect(database_url) as conn:
+        row = conn.execute("SELECT a.metadata FROM recordings r JOIN assets a ON a.sha256 = r.sha256 WHERE r.id = %s",
+                           (recording_id,)).fetchone()
+        if row is None:
+            raise ValueError("Recording not found")
+        if end > row["metadata"]["duration_seconds"]:
+            raise ValueError("Grounding span leaves the recording")
+        result_id = str(uuid4())
+        conn.execute("""INSERT INTO grounding_runs (id, recording_id, query, start_seconds, end_seconds, spec, response)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                     (result_id, recording_id, query, start, end, Jsonb(spec), Jsonb(response)))
+        return result_id
+
+
+def get_grounding(database_url, grounding_id):
+    with _connect(database_url) as conn:
+        return conn.execute("SELECT * FROM grounding_runs WHERE id = %s", (grounding_id,)).fetchone()
 
 
 def get_verification(database_url, verification_id):

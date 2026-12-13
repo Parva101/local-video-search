@@ -2,7 +2,7 @@
 
 import math
 
-from video_search import analysis, media, store
+from video_search import analysis, grounding, media, store
 from video_search.vlm import VLMError
 
 
@@ -138,3 +138,62 @@ def check_candidates(settings, query, candidates, max_checks=3, policy="adaptive
         "complete_video_coverage": False, "supports_absence_or_counts": False,
         "scope_note": "Only sampled frames were checked. Matches do not prove complete event coverage; missing matches do not prove absence or a count.",
     }
+
+
+GROUNDED_POLICY_VERSION = "grounded-spans-v1"
+GROUNDED_SPAN_SECONDS = 60.0
+
+
+def grounded_span(candidate, duration, scope_start=None, scope_end=None):
+    """Whole scope when it fits one clip; otherwise a 60 s span centred on the candidate, kept inside the scope."""
+    low, high = scope_start or 0.0, min(duration, scope_end) if scope_end is not None else duration
+    if high - low <= grounding.MAX_CLIP_SECONDS:
+        return low, high
+    centre = (candidate["start_seconds"] + candidate["end_seconds"]) / 2
+    start = min(max(low, centre - GROUNDED_SPAN_SECONDS / 2), high - GROUNDED_SPAN_SECONDS)
+    return start, start + GROUNDED_SPAN_SECONDS
+
+
+def ground_candidates(settings, query, candidates, max_checks=3, start_seconds=None, end_seconds=None):
+    """Ground spans around ranked candidates with the video model; stop at the first match."""
+    if not isinstance(query, str) or not 1 <= len(query.strip()) <= 1000:
+        raise ValueError("Query must contain 1..1000 characters")
+    if type(max_checks) is not int or not 1 <= max_checks <= 6:
+        raise ValueError("Grounding budget must be between one and six spans")
+    recordings, spans, checks = {}, [], []
+    stop_reason = "candidates_exhausted"
+    for candidate in candidates:
+        if len(checks) == max_checks:
+            stop_reason = "budget_exhausted"
+            break
+        recording_id = str(candidate["recording_id"])
+        if recording_id not in recordings:
+            recordings[recording_id] = store.get_recording(settings.database_url, recording_id)
+        recording = recordings[recording_id]
+        if recording is None:
+            raise ValueError("Candidate must belong to an existing recording")
+        if candidate.get("source_status") != "available":
+            raise media.MediaError("source_unavailable", "Candidate source is unavailable", recording_id=recording_id,
+                                   source_status=candidate.get("source_status"))
+        centre = (candidate["start_seconds"] + candidate["end_seconds"]) / 2
+        if any(rid == recording_id and start <= centre <= end for rid, start, end in spans):
+            continue
+        start, end = grounded_span(candidate, recording["metadata"]["duration_seconds"], start_seconds, end_seconds)
+        spans.append((recording_id, start, end))
+        try:
+            result = analysis.ground(settings, recording, query, start, end)
+        except (media.MediaError, VLMError) as exc:
+            exc.details["completed_groundings"] = [step["grounding"]["id"] for step in checks]
+            raise
+        checks.append({"candidate": candidate, "grounding": result,
+                       "reason": "ranked_candidate" if len(checks) == 0 else "distinct_candidate"})
+        if result["status"] == "match":
+            stop_reason = "match_found"
+            break
+    return {"status": "match" if stop_reason == "match_found" else "insufficient_evidence", "stop_reason": stop_reason,
+            "policy": "grounded", "policy_version": GROUNDED_POLICY_VERSION, "checks": checks, "duplicate_candidates": 0,
+            "budget": {"max_checks": max_checks, "calls": sum(2 + bool(step["grounding"]["rescue_verification_id"]) for step in checks),
+                       "groundings": len(checks), "frames": 0,
+                       "inspected_seconds": sum(end - start for _, start, end in spans[:len(checks)])},
+            "complete_video_coverage": False, "supports_absence_or_counts": False,
+            "scope_note": "Only the grounded spans were checked. A match is evidence to check; no match does not prove absence."}

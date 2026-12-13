@@ -1,5 +1,23 @@
 # Project decisions
 
+## 2026-12-13: Completion campaign — SOTA target, grounded harness, strict-endpoint schema
+
+Status: decided and implemented under the user's 13 December mandate ("finish autonomously, do not ask").
+
+**Compute.** Sol cannot be reached from this network (`login.sol.rc.asu.edu` does not resolve; `sol.asu.edu` resolves to the Cloudflare web site). The 23 November ALERT is stale. All new model work uses the hosted gateways that answer: Voyager (`qwen3-vl-32b`, `gemma4-31b-it`) and CreateAI (`openai/gpt6_1_sol` and others). Local GPU work stays short (the WSL2 driver faults under sustained load) so the PC stays safe.
+
+**SOTA target: NA-VMR on Charades-STA.** "Moment of Untruth" (Flanagan, Damen, Wray, WACV 2025) adds negative queries to Charades-STA: in-domain (shuffled queries, CLIP-filtered) and out-of-domain (LLM-written). It scores localization (R1@0.5, R1@0.7) and rejection accuracy (RA). Its splits are public (`keflanagan/MomentofUntruth` @ `ac2adcd`). We chose it because rejecting absent events is what this product does and standard grounding models cannot; a search found no newer NA-VMR result. Rejected alternatives: plain Charades-STA (supervised specialists at ~60 R1@0.5 are out of reach for our pipeline, and absence is not scored); long-video sets such as MAD and Ego4D-NLQ (licences and data access).
+
+**Strong baseline first.** A development probe on train-split videos showed that Qwen3-VL-32B with native video input, asked to answer "not present" when the moment is absent, already rejects about 90 % of in-domain negatives with near-specialist localization. That direct use of the model is therefore the bar for our harness, ahead of the published table. The frame verifier used as a gate lost recall (47–49 vs 56.6 R1@0.5 on 53 queries), so it is used only to rescue refusals.
+
+**Grounded harness (`video_search/grounding.py`).** One short clip per span; a localize call asks only *when*; a separate decide call may answer "not present"; presence comes from decide, boundaries from localize (measured better at R1@0.7); when decide refuses an interval that localize found, the configured frame verifier checks that interval plus 1 s each side (`GROUNDING_RESCUE=verify`, default; `off` disables it). Replies are parsed strictly, never repaired; times are clamped only to the clip and the clamp is recorded. Runs persist in `grounding_runs` (schema v8, additive). `POST /ground`, `GET /groundings/{id}` and the `grounded` evidence policy (whole recording when ≤ 180 s, otherwise a 60 s span per distinct retrieved candidate) expose it. Rejected: a single prompt for both questions (worse boundaries); verifier gating of every answer (lost recall).
+
+**Strict-endpoint schema.** `VISION_SCHEMA_ROOT=object` sends an object-rooted verification schema to endpoints that reject a union root (the stage-7 arm-G failure: 267 of 267 rejected). The reply keeps its three fields and the union model still validates every reply, so the status/interval rule stays enforced locally. Default stays `union`, which keeps the exact grammar on vLLM and the trained adapter's contract unchanged. Live proof: the union root fails on CreateAI GPT-6.1 and the object root returns a correct match.
+
+**Benchmark execution.** The runner (`scripts/navmr_run.py`) runs inside the shipped container image and calls the same grounding module as the app, with a durable ledger and a transport-only resume rule; one run records every reply so the scorer derives every arm (grounding only, direct self-rejection, harness without and with rescue). Dev selection uses 160 seeded train-split videos; test inference waits for a frozen, hashed protocol.
+
+**Adapter weights stay private.** The Qwen3-VL-4B LoRA adapter trained on Charades-STA rows; the Charades licence forbids redistributing derived data, so the weights are not published. The training and serving scripts stay in the repository.
+
 ## 2026-11-27: Serve the fine-tuned Qwen3-VL-4B LoRA adapter locally for interactive testing
 
 Status: user chose Option B (local 16 GB RTX 3080) over Option A (Sol A100 + SSH tunnel).

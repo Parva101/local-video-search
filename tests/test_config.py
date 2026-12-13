@@ -67,3 +67,19 @@ def test_invalid_provider_and_upload_limit_fail(tmp_path):
         Settings("unused", tmp_path, vision_provider="auto")
     with pytest.raises(ValueError, match="UPLOAD_MAX_BYTES"):
         Settings("unused", tmp_path, upload_max_bytes=0)
+
+
+def test_schema_root_and_grounding_settings_validate(tmp_path):
+    assert Settings("unused", tmp_path).vision_schema_root == "union"
+    strict = Settings("unused", tmp_path, qwen_base_url="http://127.0.0.1:1/v1", vision_schema_root="object")
+    assert analysis.client(strict).schema_root == "object"
+    with pytest.raises(ValueError, match="VISION_SCHEMA_ROOT"):
+        Settings("unused", tmp_path, vision_schema_root="list")
+    with pytest.raises(ValueError, match="VISION_SCHEMA_ROOT"):
+        Settings("unused", tmp_path, vision_provider="gemma", vision_schema_root="object")
+    with pytest.raises(ValueError, match="GROUNDING"):
+        Settings("unused", tmp_path, grounding_base_url="http://127.0.0.1:1/v1")
+    with pytest.raises(ValueError, match="GROUNDING_REVISION"):
+        Settings("unused", tmp_path, grounding_revision=" ")
+    grounded = Settings("unused", tmp_path, grounding_base_url="http://127.0.0.1:1/v1", grounding_model_id="qwen3-vl-32b")
+    assert grounded.grounding_revision == "hosted-unpinned"

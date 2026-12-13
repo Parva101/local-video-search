@@ -1,6 +1,35 @@
 # Full project research and draft plan
 
-Status: user mandate, 19 November 2026 — build the complete product autonomously (no per-step approval) until the full system works end to end and is tested with real uploads and questions. SDST is skipped; both its runtime jobs failed on libGL (nncore reintroduced the GUI OpenCV wheel; see DECISIONS.md). The research goal is an honest best-in-class result for the local pipeline on an accessible benchmark. App state: 518-test model-enabled regression green; original indexes and the 1,460-attempt ledger intact. See the master plan below; history follows it.
+## Completion campaign — 13 December 2026 (user mandate: finish autonomously, no questions)
+
+What the user is after: anyone can install the project from GitHub and use it, and there is honest proof that our harness or model beats current SOTA.
+
+Findings that shape the plan:
+- Sol is unreachable from this network (`login.sol.rc.asu.edu` does not resolve; `sol.asu.edu` is the Cloudflare web site). The 23 November ALERT is stale; no Sol job can be checked or started. Hosted gateways work: Voyager (qwen3-vl-32b, gemma4-31b-it) and CreateAI (GPT-6.1, Claude 5.5, Gemini 4).
+- Published target: NA-VMR, "Moment of Untruth" (Flanagan, Damen, Wray, WACV 2025). Charades-STA test with in-domain (ID) and out-of-domain (OOD) negative queries; splits public at `keflanagan/MomentofUntruth` @ `ac2adcd`. Best published rows: UniVTG-NA 55.54 / 35.11 / 64.11 / 100.00 (R1@0.5, R1@0.7, RA-ID, RA-OOD); CG-DETR-SVM 43.79 / 28.44 / 82.9 / 74.52. No newer NA-VMR result found.
+- Probe (dev, train split, 53/53/27 rows): Qwen3-VL-32B with native video input grounds well (R1@0.5 56.6, R1@0.7 41.5). Asked to say "not present", it rejects 90.6 % of ID negatives. This direct baseline already beats the published table on rejection, so it is the bar our harness must beat. Frame-verifier gating alone lost recall (47–49 R1@0.5).
+
+Steps (each with its proof):
+1. Commit the pending 27 November local-adapter work. Proof: targeted tests pass.
+2. Strict-endpoint compatibility: object-rooted verification schema (the stage-7 arm-G failure class). Proof: unit tests; live verify call on CreateAI GPT-6.1.
+3. Grounded harness in the app (`video_search/grounding.py`): clip → native video grounding (localize prompt) + separate decide prompt + optional verifier rescue; configurable OpenAI-compatible endpoint. Proof: unit tests with a fake endpoint; live call on the demo video.
+4. Dev selection on 160 seeded train-split videos (359 pos / 359 ID / 224 OOD): choose the decision rule. Proof: dev table in this file.
+5. Freeze the protocol (`research/navmr-protocol-2026-12-13.md`), hash in DECISIONS.md before any test call.
+6. Fetch the 1,334 test videos; run the frozen harness on the full NA-VMR Charades-STA test with a durable ledger; baselines D0 (grounding only) and D1 (direct self-rejection) come from the same calls. Proof: results JSON, video-grouped bootstrap CIs.
+7. Installability: README quick start for any OpenAI-compatible provider; fresh clone → compose up → health → search. Proof: fresh-install record.
+8. Full model-enabled regression, browser check, records (DECISIONS, LESSONS, CHANGELOG, AGENTS.md project section), push.
+
+Safety: local GPU work stays short and bounded (WSL2 driver faults under sustained load); C: has under 6 GB free, so large data goes to D: and Docker disk use is checked before builds.
+
+Open questions: none blocking. Adapter weights are not published (the Charades license forbids redistribution of derived data; the adapter trained on Charades rows).
+
+Status: interactive local testing (Option B, 27 November 2026) — **READY** at `http://localhost:8000` with the pinned fine-tuned `Qwen3-VL-4B-Instruct` LoRA adapter (`qwen3-vl-4b-adapter-v1`, adapter SHA-256 `b1789134a95bac01f6126e438691caca54c0ef85f983f9f9e30ba1a46089522c`) served locally on the RTX 3080 (`http://host.docker.internal:18361/v1`, ~10.8 GB VRAM).
+1. Copy adapter from Sol & verify SHA-256 `b1789134...`. **Proof:** exact SHA-256 match (done).
+2. Expose `QWEN_MODEL_ID`/`QWEN_REVISION` in `compose.yaml` & `.env.example`; add `scripts/serve_local_adapter.py` inside `video-finetune-env`. **Proof:** `pytest tests/test_config.py tests/test_vlm.py -q` -> **89 passed**; `/v1/models` returns `qwen3-vl-4b-adapter-v1` (done).
+3. Back up `.env`, configure `VISION_PROVIDER=qwen` + `QWEN_*`, launch `local-qwen-adapter` and `docker compose up --build -d --wait`. **Proof:** `GET http://localhost:8000/health` ready; existing volumes/DB preserved (done).
+4. Run live `describe` + `verify` smoke check against `/media/qwen-coffee-demo.mp4` [16.0, 22.0). **Proof:** valid `Description` (17.08 s) + valid `Verification` match [16.38, 21.64] (16.09 s), `UI_STATUS: 200`, RTX 3080 healthy (done).
+
+Previous status: user mandate, 19 November 2026 — build the complete product autonomously (no per-step approval) until the full system works end to end and is tested with real uploads and questions. SDST is skipped; both its runtime jobs failed on libGL (nncore reintroduced the GUI OpenCV wheel; see DECISIONS.md). The research goal is an honest best-in-class result for the local pipeline on an accessible benchmark. App state: 518-test model-enabled regression green; original indexes and the 1,460-attempt ledger intact. See the master plan below; history follows it.
 
 ## Master plan — 19 November 2026
 

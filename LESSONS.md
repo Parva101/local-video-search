@@ -1,3 +1,9 @@
+When cutting a clip with ffmpeg input seeking, pass `-seek_timestamp 1` before an absolute `-ss`; plain `-ss` is offset by the file start, so a nonzero stream origin silently shifts every time. Prove alignment with a per-second colour fixture, not a duration check.
+
+When a hosted gateway rejects a request as too large (HTTP 413), shrink the payload the product sends (re-encode the clip) and evaluate through that same path; a probe that sends original files measures a different system.
+
+When a probe shows a simple direct use of a strong model already beats the published table, make that direct use the baseline the harness must beat, and report it first.
+
 When a scheduled sender targets a window by title and the wait is long, pin the window handle at arm time and use that handle at send time; window titles mutate (OpenCode renames its session window as the chat grows), and a send-time title lookup fails on the renamed window.
 
 When a ctypes call fails with "function not found", check the function's documented owning DLL first; SetThreadExecutionState lives in kernel32, not user32.
