@@ -10,6 +10,9 @@ x-app: &app
     MEDIA_ROOT: /media
     LIBRARY_ID: ${VIDEO_DIRECTORY:?Set VIDEO_DIRECTORY to an absolute existing directory in .env}
     MODEL_CACHE: /models
+    # The root filesystem is read-only; Xet would write its cache under $HOME. Plain HTTP downloads
+    # write only inside the writable /models volume.
+    HF_HUB_DISABLE_XET: "1"
     QWEN_BASE_URL: ${QWEN_BASE_URL:-}
     QWEN_API_KEY: ${QWEN_API_KEY:-}
     QWEN_MODEL_ID: ${QWEN_MODEL_ID:-}
