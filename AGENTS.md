@@ -9,7 +9,6 @@ Always talk in ASD-STE100 Simplified Technical English. Alway follow  Zinsser's 
 
 Cut the clutter. Keep the writing warm and human - a person wrote it, not a manual.
 
-
 **Coding Rules**
 
 - Always maintain a DECISIONS.md file which you update with all the major decisions we take and even if evaluate multiple paths but end up going with one clearly mention why, if not sure ask user.
@@ -22,13 +21,9 @@ Cut the clutter. Keep the writing warm and human - a person wrote it, not a manu
 
 ## 1. Plan before you touch code
 
-- Before editing code to solve a bug or change behavior, inspect the issue first. Explain the evidence, the proposed solution, and any uncertainty. Ask the user for approval before making the edit. Do not assume the user's intended behavior when it is unclear.
+- Before editing code to solve a bug or change behavior, inspect the issue first. Explain the evidence, the proposed solution, and any uncertainty.
 - Make the plan extremely concise. Sacrifice grammar for the sake of concision.
-- At the end of each plan, give me a list of unresolved questions to answer, if any.
-- Long task: first tell me in 2-3 sentences what you think I'm after
-- Start only after I say yes
-- Write the steps to 'PLAN.md"
-  each with how you'll prove it works
+- Write the steps to 'PLAN.md" each with how you'll prove it works
 - Two failed tries on one step: stop, note what failed, re-plan
 - Pausing mid-task: leave 'PLAN.md' so a new session can pick it up
 
@@ -96,7 +91,9 @@ Keep execution traces for non-deterministic systems — every model call, tool a
 Maintatin a LESSONS.md file. Newest on top. Delete what no longer applies.
 
 ## Project codebase
+
 Keep updating this section below with relavant things as instructed:
+
 1. Project description: a self-hosted video archive search app, public at github.com/Parva101/local-video-search under MIT. Import a folder or upload a video, index visual/description/speech evidence, ask text or image questions, and get model-checked timestamped intervals with playback and occurrence counting.
 2. Capabilities shipped under the 19 November 2026 autonomous mandate: reference-image queries (pinned SigLIP2 space, unit-sum-text-image-l2-v1); capture dates with file-derived bulk dating and calendar scoping (today/last-7/last-30 days with visible keyword detection); local Whisper-base ASR plus SRT/VTT subtitle import with a speech search path, ASR timestamps corrected for nonzero audio-stream origins; budget-bounded occurrence counting via /count-events with half-second merge and honest partial reporting; an all-videos scope in the browser; hardened deployment (resource limits, read-only containers, digest-pinned base). Schema is v7 (additive migrations; live upgrades v4 to v7 proved). The earlier visual/description/hybrid paths, bounded verification, reranking and extent experiments are unchanged.
 3. Benchmark and research: the private Charades-STA pilot (1,460-attempt ledger) and its results remain unchanged and closed. UniVTG training reproduced the released reference (60.04% vs 60.19% full test) and the IoU-quality adaptation was rejected. SDST is skipped: both runtime jobs failed on libGL (nncore reintroduced the GUI OpenCV wheel) and Google Drive still blocks the data archive. Any future benchmark claim must name its comparison class.
