@@ -42,6 +42,7 @@ The endpoint receives sampled frames (and short clips, for grounding). Choose on
 ## Result: finding a moment, or saying it is not there
 
 <!-- NAVMR-RESULT -->
+The full test run on NA-VMR (Charades-STA with negative queries, WACV 2025) is in progress. Its protocol was frozen and published before the first test call: [research/navmr-protocol-2026-12-13.md](research/navmr-protocol-2026-12-13.md). Results will replace this paragraph.
 
 ## Limits
 
