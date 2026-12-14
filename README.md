@@ -33,8 +33,8 @@ Descriptions, frame checks and grounding use a model endpoint that you choose. A
 
 | Feature | Settings | Tested with |
 | --- | --- | --- |
-| Descriptions and frame checks | `QWEN_BASE_URL`, `QWEN_API_KEY`, `QWEN_MODEL_ID`, `QWEN_REVISION` | vLLM serving Qwen3-VL; hosted GPT-6.1 (set `VISION_SCHEMA_ROOT=object` for strict OpenAI-style endpoints) |
-| Find the exact moment (grounding) | `GROUNDING_BASE_URL`, `GROUNDING_API_KEY`, `GROUNDING_MODEL_ID` | Qwen3-VL-32B-Instruct (needs `video_url` input) |
+| Descriptions and frame checks | `QWEN_BASE_URL`, `QWEN_API_KEY`, `QWEN_MODEL_ID`, `QWEN_REVISION` | vLLM serving Qwen3.6-27B; a local Qwen3-VL-4B server; hosted GPT-6.1 (set `VISION_SCHEMA_ROOT=object` for strict OpenAI-style endpoints) |
+| Find the exact moment (grounding) | `GROUNDING_BASE_URL`, `GROUNDING_API_KEY`, `GROUNDING_MODEL_ID` | Hosted Qwen3-VL-32B-Instruct. The endpoint must accept `video_url` input (vLLM does for Qwen3-VL); only the hosted setup was tested. |
 | Hosted Gemma (ASU accounts) | `VISION_PROVIDER=gemma`, `VOYAGER_API_KEY` | gemma4-31b-it |
 
 The endpoint receives sampled frames (and short clips, for grounding). Choose one you trust with your footage. Your keys stay on the server.

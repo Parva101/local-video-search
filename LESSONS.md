@@ -1,3 +1,11 @@
+When proving a fresh install, run every documented command, model downloads included, on new volumes; the November proof skipped downloads and missed that every download failed on the read-only root (Xet cache under $HOME).
+
+When a model reply hits the token cap, raise the cap so the reply can finish; never parse a truncated reply. Check `finish_reason: length` counts on dev before freezing a cap.
+
+When an HTTP error repeats for the same payload after a re-run, treat it as a real failure, not a transport error; only errors that clear on re-run belong in a resume rule.
+
+When a browser check reads visible text, compare case-insensitively; CSS `text-transform` changes what `inner_text` returns. Under a strict page CSP, poll with `page.evaluate` instead of `wait_for_function`.
+
 When cutting a clip with ffmpeg input seeking, pass `-seek_timestamp 1` before an absolute `-ss`; plain `-ss` is offset by the file start, so a nonzero stream origin silently shifts every time. Prove alignment with a per-second colour fixture, not a duration check.
 
 When a hosted gateway rejects a request as too large (HTTP 413), shrink the payload the product sends (re-encode the clip) and evaluate through that same path; a probe that sends original files measures a different system.

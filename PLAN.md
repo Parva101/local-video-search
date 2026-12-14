@@ -9,15 +9,17 @@ Findings that shape the plan:
 - Published target: NA-VMR, "Moment of Untruth" (Flanagan, Damen, Wray, WACV 2025). Charades-STA test with in-domain (ID) and out-of-domain (OOD) negative queries; splits public at `keflanagan/MomentofUntruth` @ `ac2adcd`. Best published rows: UniVTG-NA 55.54 / 35.11 / 64.11 / 100.00 (R1@0.5, R1@0.7, RA-ID, RA-OOD); CG-DETR-SVM 43.79 / 28.44 / 82.9 / 74.52. No newer NA-VMR result found.
 - Probe (dev, train split, 53/53/27 rows): Qwen3-VL-32B with native video input grounds well (R1@0.5 56.6, R1@0.7 41.5). Asked to say "not present", it rejects 90.6 % of ID negatives. This direct baseline already beats the published table on rejection, so it is the bar our harness must beat. Frame-verifier gating alone lost recall (47–49 R1@0.5).
 
-Steps (each with its proof):
-1. Commit the pending 27 November local-adapter work. Proof: targeted tests pass.
-2. Strict-endpoint compatibility: object-rooted verification schema (the stage-7 arm-G failure class). Proof: unit tests; live verify call on CreateAI GPT-6.1.
-3. Grounded harness in the app (`video_search/grounding.py`): clip → native video grounding (localize prompt) + separate decide prompt + optional verifier rescue; configurable OpenAI-compatible endpoint. Proof: unit tests with a fake endpoint; live call on the demo video.
-4. Dev selection on 160 seeded train-split videos (359 pos / 359 ID / 224 OOD): choose the decision rule. Proof: dev table in this file.
-5. Freeze the protocol (`research/navmr-protocol-2026-12-13.md`), hash in DECISIONS.md before any test call.
-6. Fetch the 1,334 test videos; run the frozen harness on the full NA-VMR Charades-STA test with a durable ledger; baselines D0 (grounding only) and D1 (direct self-rejection) come from the same calls. Proof: results JSON, video-grouped bootstrap CIs.
-7. Installability: README quick start for any OpenAI-compatible provider; fresh clone → compose up → health → search. Proof: fresh-install record.
-8. Full model-enabled regression, browser check, records (DECISIONS, LESSONS, CHANGELOG, AGENTS.md project section), push.
+Steps (each with its proof) — status 13 December, test run in progress:
+1. DONE. Commit the pending 27 November local-adapter work (`dc26a4c`). Proof: targeted tests pass.
+2. DONE. Strict-endpoint compatibility: object-rooted verification schema. Proof: unit tests; live GPT-6.1 verify (union fails, object matches).
+3. DONE (`27ff46a`). Grounded harness in the app. Proof: model-enabled Docker regression 586 passed, 2 skipped, 3 known warnings; live `/ground` match 15–20 s on the demo, "not present" on a made-up query.
+4. DONE. Dev on 160 train-split videos, 942 rows, 2,328 calls. Pre-set rule keeps rescue on (H vs H0 balanced_ID +1.53, RA_ID −0.84). Fixes found on dev: token cap 60 → 256 (21 truncated refusals); 403 filter page is a real error; OOD repeats weighted.
+5. DONE. Protocol frozen in `cd4a821`, SHA-256 `abe04bae…9494`, recorded in DECISIONS.md (`4ad0305`) before the first test call.
+6. IN PROGRESS. Full test: 8,990 rows (3,720 pos, 3,720 ID, 1,550 distinct OOD), 1,334 videos all at origin 0.000 s. Started 13 December ~16:20 with `MEDIA=test/media bash .codex-backups/navmr/run_navmr.sh test/rows.jsonl test/out.jsonl test/ledger.jsonl 30000 8`, log `test/run.log` (all under `.codex-backups/navmr/`). Resume after any interruption: run the same command (append-only, skips finished rows). Then one transport-only pass with `--retry-transport-errors`, then `scripts/navmr_score.py test/out.jsonl --rows test/rows.jsonl --json …`. Proof: complete rows, results JSON, claims C1–C4 worded as the protocol says.
+7. MOSTLY DONE. Short README, `docs/REFERENCE.md`, CHANGELOG 0.3.0, fresh install from a clean clone (`evaluation/fresh-install-0.3.0-results.json`, found and fixed the Xet download failure). Left: README result section after step 6.
+8. LEFT after step 6: results report and sanitized `evaluation/navmr-charades-results.json`; AGENTS.md project section; push to GitHub main. Browser check of the grounded UI already passed (in the fresh-install record).
+
+User action needed (not done by the agent, blocked by a safety check): delete the folder `D:/lvs-fresh-030`; it holds a copy of `.env` with the API keys.
 
 Safety: local GPU work stays short and bounded (WSL2 driver faults under sustained load); C: has under 6 GB free, so large data goes to D: and Docker disk use is checked before builds.
 
