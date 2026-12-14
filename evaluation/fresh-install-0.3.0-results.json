@@ -1,0 +1,110 @@
+{
+ "task": "Fresh-install proof for 0.3.0: clean clone, new Docker volumes, every README quick-start step, then search, grounding and a browser check.",
+ "date": "2026-12-13",
+ "commit": "4be429f",
+ "environment": {
+  "host": "Windows 11, Docker Desktop (Linux engine, WSL2)",
+  "project": "lvs-fresh-030 (throwaway Compose project; its own database, models and uploads volumes)",
+  "video": "media/qwen-coffee-demo.mp4 (22 s, a robot moves a clear cup under a coffee machine)",
+  "image_caveat": "Image layers were cached on this machine; the 38 s bring-up does not measure a cold first build."
+ },
+ "steps": [
+  {
+   "step": "git clone; cp .env.example .env; set VIDEO_DIRECTORY and model endpoints",
+   "result": "ok"
+  },
+  {
+   "step": "docker compose up --build -d --wait",
+   "seconds": 38,
+   "result": "health ready, schema_version 8"
+  },
+  {
+   "step": "python -m video_search.encoder download (README command, commit 27ff46a)",
+   "result": "FAILED: OSError Read-only file system. The worker root filesystem is read-only and huggingface_hub 0.36 Xet downloads write a cache under $HOME. The 20 November fresh-install proof skipped downloads, so it missed this."
+  },
+  {
+   "step": "fix: HF_HUB_DISABLE_XET=1 in compose.yaml (commit 4be429f)",
+   "result": "plain HTTP downloads write only inside the /models volume"
+  },
+  {
+   "step": "encoder download",
+   "seconds": 60,
+   "result": "ok (SigLIP2 base, pinned revision)"
+  },
+  {
+   "step": "text_encoder download",
+   "seconds": 6,
+   "result": "ok, with the plain README command after the fix"
+  },
+  {
+   "step": "speech download (optional)",
+   "seconds": 15,
+   "result": "ok (Whisper base)"
+  },
+  {
+   "step": "reranker download (optional)",
+   "seconds": 6,
+   "result": "ok"
+  },
+  {
+   "step": "POST /imports {\"path\":\".\"}",
+   "result": "succeeded, 1 recording"
+  },
+  {
+   "step": "visual index",
+   "seconds": 9,
+   "result": "ready, 3 of 3 windows"
+  },
+  {
+   "step": "POST /search (visual) 'a robot arm moves a clear cup under a coffee machine'",
+   "result": "3 windows returned with coverage 3/3; no model endpoint needed"
+  },
+  {
+   "step": "description index with openai/gpt6_1_sol on CreateAI, VISION_SCHEMA_ROOT=object",
+   "seconds": 29,
+   "result": "ready, 3 of 3 windows"
+  },
+  {
+   "step": "POST /ground 'A robot moves a clear cup under the machine.' (qwen3-vl-32b on Voyager)",
+   "seconds": 9,
+   "result": "match 15.0-20.0 s, reason decided_present; replies '15.0 - 20.0 seconds' twice; clip 448,734 bytes"
+  },
+  {
+   "step": "POST /ground 'A cat jumps onto the kitchen counter.'",
+   "result": "no_match, reason decided_absent; decide reply 'not present'"
+  },
+  {
+   "step": "GET /groundings/{id}",
+   "result": "saved run with spec: harness localize-decide-rescue-v1, prompts qwen-native-grounding-v1, max_tokens 256, rescue verify"
+  },
+  {
+   "step": "POST /verify 14-22 s with GPT-6.1 (object schema root)",
+   "seconds": 5,
+   "result": "match 16.5-19.5 s"
+  }
+ ],
+ "browser_check": {
+  "tool": "Playwright Chromium, page CSP left on",
+  "checks": {
+   "grounded_option_visible": true,
+   "empty_input_no_request": true,
+   "double_submit_one_request": true,
+   "grounded_card_shown": true,
+   "payload_policy_grounded": true,
+   "playback_seeked": true,
+   "refresh_keeps_selection": true,
+   "refresh_grounded_option_visible": true,
+   "zero_console_errors": true
+  },
+  "progress_text": "The video model found the moment. Grounded 1 span with 2 model calls. This is not a full-video review.",
+  "player_current_time_after_click": 15,
+  "evidence_search_requests": 1,
+  "note": "The first browser run reported grounded_card_shown false because CSS shows the label in capitals and the check compared case-sensitively; the check was fixed and the whole run repeated."
+ },
+ "verdict": "PASS after one fix: a clean clone installs, downloads all four pinned models, imports, indexes, searches, grounds and plays back. The fix (HF_HUB_DISABLE_XET) is in compose.yaml.",
+ "limits": [
+  "Image layers were cached; cold build time not measured.",
+  "Hosted, unpinned models (qwen3-vl-32b, openai/gpt6_1_sol).",
+  "One short demo video; this proves installation and wiring, not quality."
+ ]
+}
