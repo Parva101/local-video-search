@@ -1,5 +1,21 @@
 # Project decisions
 
+## 2026-12-13: NA-VMR protocol frozen; rescue on; 403 is not transport; Xet off for downloads
+
+Status: decided before the first test call.
+
+**Freeze record.** `research/navmr-protocol-2026-12-13.md` frozen in commit `cd4a821`, SHA-256 `abe04bae6f580aa913715db793c554047ffd77cd64921664f1fdf17107319494` (LF bytes as committed). Test rows `test/rows.jsonl` SHA-256 `5c5984f8d8228db36b350f9db02abc79bbcf8259aa37a5423c3ac4a71833cfa9`. No prompt, model, parser, rule or threshold changes after the first test call.
+
+**Rescue on.** The rule written before the dev run decided it: on 160 train-split videos, H beat H0 on balanced_ID (+1.53, CI [+0.41, +2.80]) and lost only 0.84 RA_ID points (limit 1.0). Turning rescue off would have been the simpler system; the pre-set rule, not a preference, keeps it.
+
+**Token cap 60 → 256.** 21 dev rows failed because a long refusal hit the 60-token cap. Rejected: accepting truncated text (an incomplete reply is not an answer). 256 lets the reply finish; it changes nothing for replies that already stopped early.
+
+**403 is a real error, not a transport error.** Every row of one dev video got the gateway's HTML 403 page twice. Rejected: re-encoding that clip until it passes (that tunes the harness to a filter and hides a failure). Such rows count against every arm.
+
+**OOD repeats weighted, not re-run.** The OOD split repeats 1,550 distinct negatives to 3,720 rows. Each distinct pair runs once and carries its repeat count, so the score uses the paper's denominator without 2,170 duplicate calls. RA_OOD_distinct is reported beside it.
+
+**Model downloads: `HF_HUB_DISABLE_XET=1`.** The fresh-install proof found that every documented download failed with "Read-only file system": huggingface_hub 0.36 downloads through Xet, which caches under `$HOME`, and the worker root is read-only by design. Rejected: making the root writable (undoes the hardening) and pointing `HF_HOME` at `/tmp` (the Xet cache can outgrow the 1 GB tmpfs). Plain HTTP downloads write only inside `/models`.
+
 ## 2026-12-13: Completion campaign — SOTA target, grounded harness, strict-endpoint schema
 
 Status: decided and implemented under the user's 13 December mandate ("finish autonomously, do not ask").
