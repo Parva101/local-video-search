@@ -8,6 +8,9 @@ All notable changes to Local Video Search. Dates are 2026 (America/Phoenix).
 - Strict OpenAI-style endpoints: `VISION_SCHEMA_ROOT=object` sends a flat verification schema and still enforces the status/interval rules locally.
 - NA-VMR benchmark harness (`scripts/navmr_run.py`, `scripts/navmr_score.py`): resumable, ledgered, append-only, with video-grouped bootstrap intervals and paired comparisons.
 - Short README; the full reference moved to `docs/REFERENCE.md`. Commented `.env.example`.
+- NA-VMR Charades-STA test result under a protocol frozen before the first call: balanced in-domain score 74.40 [73.25, 75.54] against the best published 63.35; +2.26 over the same model used directly; boundaries not better than the supervised specialists (`research/navmr-results-2026-12-13.md`, `evaluation/navmr-charades-results.json`).
+- Works with no model endpoint: browser upload imports without a description job, the visual and speech index buttons work alone, and a new "Visual similarity (no model needed)" question path shows unverified candidates with playback.
+- Fix: model downloads on a fresh install failed with "Read-only file system" (Xet cache under `$HOME`); compose now sets `HF_HUB_DISABLE_XET=1`.
 
 ## 0.2.0 — product completion release
 

@@ -1,5 +1,17 @@
 # Project decisions
 
+## 2026-12-14: NA-VMR test result accepted as run; README claims limited to the frozen wording
+
+Status: decided after the run, by the rules frozen before it.
+
+**Result.** C1 holds: H balanced_ID 74.40 [73.25, 75.54] against the best published 63.35. C3: the harness adds +2.26 [+1.69, +2.84] over the same model used directly (D1 72.14). C2: R1@0.5 not distinguishable from UniVTG-NA, R1@0.7 below, RA_ID above. C4: RA_OOD 99.60 vs 100. Report: `research/navmr-results-2026-12-13.md`.
+
+**What we say.** The README states the C1 sentence with the comparison class beside it, and also says plainly that boundaries are not better than the specialists' and that most of the gain comes from the model. Rejected: leading with "beats SOTA" alone (true by the frozen rule, but it hides that D1 alone also clears 63.35 and that R1@0.7 is lower).
+
+**Retry pass in the rebuilt image.** The PC restarted after the run ended. The one transport-only pass ran in the current dev image instead of the run image. Accepted because the two images differ only in `api.py` and the web files; every file the runner imports is byte-identical (checked by SHA-256 inside both images).
+
+**Run time.** Reported as active hours (gaps of 10 minutes or more left out), not first-to-last call, which would add the D: to F: move and the overnight wait.
+
 ## 2026-12-13: NA-VMR protocol frozen; rescue on; 403 is not transport; Xet off for downloads
 
 Status: decided before the first test call.

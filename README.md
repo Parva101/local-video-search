@@ -42,7 +42,23 @@ The endpoint receives sampled frames (and short clips, for grounding). Choose on
 ## Result: finding a moment, or saying it is not there
 
 <!-- NAVMR-RESULT -->
-The full test run on NA-VMR (Charades-STA with negative queries, WACV 2025) is in progress. Its protocol was frozen and published before the first test call: [research/navmr-protocol-2026-12-13.md](research/navmr-protocol-2026-12-13.md). Results will replace this paragraph.
+We tested the grounded harness on NA-VMR: Charades-STA with negative queries, where the right answer can be "not in this video" (WACV 2025). The protocol was frozen and pushed before the first test call: [research/navmr-protocol-2026-12-13.md](research/navmr-protocol-2026-12-13.md). The run covered all 8,990 test rows.
+
+**Comparison class:** our system is zero-shot and uses hosted models (Qwen3-VL-32B, with GPT-6.1 as the rescue verifier). The published systems are supervised specialists trained on Charades-STA.
+
+| System | R1@0.5 | R1@0.7 | In-domain rejection | Balanced score |
+| --- | ---: | ---: | ---: | ---: |
+| **Grounded harness (ours)** | **55.75** [53.6, 57.8] | **32.93** [31.0, 34.8] | **93.04** [92.1, 93.9] | **74.40** [73.2, 75.5] |
+| Same model used directly (ours) | 50.65 | 28.41 | 93.63 | 72.14 |
+| UniVTG-NA (published) | 55.54 | 35.11 | 64.11 | 59.83 |
+| Best published balanced score (CG-DETR-SVM) | | | | 63.35 |
+
+- On the in-domain balanced score, the grounded harness beats every published NA-VMR result: the lower bound of its 95 % interval is 73.2, against 63.35.
+- The harness improves on the same model used directly by +2.26 points [+1.7, +2.8].
+- Its boundaries are not better than the specialists': R1@0.5 cannot be told apart from UniVTG-NA, and R1@0.7 is lower. Most of the gain is in saying "not there" correctly.
+- Out-of-domain rejection is 99.60 against a published 100.
+
+Full results and limits: [research/navmr-results-2026-12-13.md](research/navmr-results-2026-12-13.md). The hosted models are not pinned, and the grounding model may have seen Charades-STA during its own training.
 
 ## Limits
 

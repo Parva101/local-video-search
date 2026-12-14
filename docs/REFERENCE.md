@@ -44,6 +44,10 @@ A local video archive search project. Import recordings and search source interv
 
 ## Upload a video and ask questions
 
+**With no model endpoint.** Uploads are imported only. Press **Build visual index (no model needed)** (and **Index speech (local ASR)** for videos with audio), then ask with the **Visual similarity (no model needed)** path. Results are unchecked candidates ranked by SigLIP2 similarity, with playback. Descriptions, model checks, counting and grounding need an endpoint.
+
+**With hosted Gemma (ASU accounts).**
+
 Set `VISION_PROVIDER=gemma` and `VOYAGER_API_KEY` in your private `.env`. The ASU endpoint defaults to `https://openai.rc.asu.edu/v1`; use an account with access to `gemma4-31b-it`. Keep `VIDEO_DIRECTORY` set to the same absolute source directory used by this database.
 
 Run `docker compose up --build -d --wait`, then open [Local Video Search](http://localhost:8000). Download the description text encoder once if it is not in your model cache:

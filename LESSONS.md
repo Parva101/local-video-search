@@ -1,3 +1,5 @@
+When a run spans pauses or an overnight wait, report active time (sum of gaps under a threshold), not first-to-last timestamp; the NA-VMR ledger span was 15.7 h for 3.1 h of work.
+
 When a timing test fails only under heavy load and passes alone, report it as a flake with its numbers and rerun the full suite; do not edit the test inside an unrelated change. (test_transcript_job_lifecycle_guards: 1 failure under load on 13 December, then 3 of 3 alone and a green full run.)
 
 When proving a fresh install, run every documented command, model downloads included, on new volumes, and also the main browser flow with only the required settings; the November proof skipped downloads (every download failed on the read-only root) and nobody tried the browser with no model (upload returned 503).

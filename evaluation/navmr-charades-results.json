@@ -1,0 +1,739 @@
+{
+ "benchmark": "NA-VMR Charades-STA test (Flanagan, Damen, Wray, WACV 2025), splits keflanagan/MomentofUntruth @ ac2adcdd56230a3169adf965fc7926d3ee2784ce",
+ "protocol": {
+  "file": "research/navmr-protocol-2026-12-13.md",
+  "commit": "cd4a821",
+  "sha256": "abe04bae6f580aa913715db793c554047ffd77cd64921664f1fdf17107319494"
+ },
+ "comparison_class": "Zero-shot hosted-model system (no Charades-STA training by us; the grounding model's training data is not public) against supervised specialists trained on the Charades-STA train split plus NA-VMR negatives.",
+ "system": {
+  "grounding_model": "qwen3-vl-32b on ASU Voyager (hosted, unpinned; public weights Qwen/Qwen3-VL-32B-Instruct)",
+  "rescue_verifier": "openai/gpt6_1_sol on ASU CreateAI (hosted, unpinned), object schema root, 8 frames",
+  "harness": "localize-decide-rescue-v1, prompts qwen-native-grounding-v1, clip h264-crf28-max640-noaudio-v1, temperature 0, 256 max tokens"
+ },
+ "rows": {
+  "pos": 3720,
+  "id": 3720,
+  "ood": 1550
+ },
+ "weighted_rows": {
+  "pos": 3720,
+  "id": 3720,
+  "ood": 3720
+ },
+ "videos": 1334,
+ "errors": {
+  "pos": 9,
+  "id": 8,
+  "ood": 6
+ },
+ "error_kinds": {
+  "grounding_request_failed:403": 21,
+  "invalid_grounding_response:200": 2
+ },
+ "reasons": {
+  "decided_absent": 1853,
+  "decided_absent_rescue_insufficient_evidence": 2195,
+  "decided_absent_rescue_no_match": 1477,
+  "decided_present": 3177,
+  "rescued_by_verifier": 265
+ },
+ "arms": {
+  "D0": {
+   "R1@0.3": {
+    "value": 78.31,
+    "ci95": [
+     76.69,
+     80.01
+    ]
+   },
+   "R1@0.5": {
+    "value": 61.24,
+    "ci95": [
+     59.14,
+     63.22
+    ]
+   },
+   "R1@0.7": {
+    "value": 35.94,
+    "ci95": [
+     34.0,
+     37.8
+    ]
+   },
+   "mIoU": {
+    "value": 54.01,
+    "ci95": [
+     52.76,
+     55.24
+    ]
+   },
+   "RA_ID": {
+    "value": 30.59,
+    "ci95": [
+     28.66,
+     32.48
+    ]
+   },
+   "RA_OOD": {
+    "value": 45.73,
+    "ci95": [
+     43.01,
+     48.49
+    ]
+   },
+   "RA_OOD_distinct": {
+    "value": 45.81,
+    "ci95": [
+     43.2,
+     48.53
+    ]
+   },
+   "balanced_ID": {
+    "value": 45.91,
+    "ci95": [
+     44.51,
+     47.29
+    ]
+   },
+   "balanced_OOD": {
+    "value": 53.48,
+    "ci95": [
+     51.78,
+     55.15
+    ]
+   }
+  },
+  "D1": {
+   "R1@0.3": {
+    "value": 64.78,
+    "ci95": [
+     62.88,
+     66.72
+    ]
+   },
+   "R1@0.5": {
+    "value": 50.65,
+    "ci95": [
+     48.63,
+     52.63
+    ]
+   },
+   "R1@0.7": {
+    "value": 28.41,
+    "ci95": [
+     26.6,
+     30.21
+    ]
+   },
+   "mIoU": {
+    "value": 44.03,
+    "ci95": [
+     42.7,
+     45.42
+    ]
+   },
+   "RA_ID": {
+    "value": 93.63,
+    "ci95": [
+     92.75,
+     94.46
+    ]
+   },
+   "RA_OOD": {
+    "value": 99.6,
+    "ci95": [
+     99.19,
+     99.89
+    ]
+   },
+   "RA_OOD_distinct": {
+    "value": 99.55,
+    "ci95": [
+     99.14,
+     99.87
+    ]
+   },
+   "balanced_ID": {
+    "value": 72.14,
+    "ci95": [
+     71.03,
+     73.25
+    ]
+   },
+   "balanced_OOD": {
+    "value": 75.12,
+    "ci95": [
+     74.05,
+     76.16
+    ]
+   }
+  },
+  "H0": {
+   "R1@0.3": {
+    "value": 65.13,
+    "ci95": [
+     63.25,
+     67.05
+    ]
+   },
+   "R1@0.5": {
+    "value": 52.34,
+    "ci95": [
+     50.31,
+     54.35
+    ]
+   },
+   "R1@0.7": {
+    "value": 31.21,
+    "ci95": [
+     29.3,
+     33.02
+    ]
+   },
+   "mIoU": {
+    "value": 45.33,
+    "ci95": [
+     43.95,
+     46.74
+    ]
+   },
+   "RA_ID": {
+    "value": 93.63,
+    "ci95": [
+     92.75,
+     94.46
+    ]
+   },
+   "RA_OOD": {
+    "value": 99.6,
+    "ci95": [
+     99.19,
+     99.89
+    ]
+   },
+   "RA_OOD_distinct": {
+    "value": 99.55,
+    "ci95": [
+     99.14,
+     99.87
+    ]
+   },
+   "balanced_ID": {
+    "value": 72.98,
+    "ci95": [
+     71.86,
+     74.1
+    ]
+   },
+   "balanced_OOD": {
+    "value": 75.97,
+    "ci95": [
+     74.94,
+     77.0
+    ]
+   }
+  },
+  "H": {
+   "R1@0.3": {
+    "value": 70.11,
+    "ci95": [
+     68.28,
+     71.98
+    ]
+   },
+   "R1@0.5": {
+    "value": 55.75,
+    "ci95": [
+     53.64,
+     57.82
+    ]
+   },
+   "R1@0.7": {
+    "value": 32.93,
+    "ci95": [
+     30.98,
+     34.81
+    ]
+   },
+   "mIoU": {
+    "value": 48.62,
+    "ci95": [
+     47.25,
+     50.01
+    ]
+   },
+   "RA_ID": {
+    "value": 93.04,
+    "ci95": [
+     92.12,
+     93.87
+    ]
+   },
+   "RA_OOD": {
+    "value": 99.6,
+    "ci95": [
+     99.19,
+     99.89
+    ]
+   },
+   "RA_OOD_distinct": {
+    "value": 99.55,
+    "ci95": [
+     99.14,
+     99.87
+    ]
+   },
+   "balanced_ID": {
+    "value": 74.4,
+    "ci95": [
+     73.25,
+     75.54
+    ]
+   },
+   "balanced_OOD": {
+    "value": 77.67,
+    "ci95": [
+     76.6,
+     78.75
+    ]
+   }
+  }
+ },
+ "paired": {
+  "H-D1": {
+   "R1@0.3": {
+    "value": 5.32,
+    "ci95": [
+     4.28,
+     6.33
+    ]
+   },
+   "R1@0.5": {
+    "value": 5.11,
+    "ci95": [
+     4.01,
+     6.19
+    ]
+   },
+   "R1@0.7": {
+    "value": 4.52,
+    "ci95": [
+     3.54,
+     5.48
+    ]
+   },
+   "mIoU": {
+    "value": 4.59,
+    "ci95": [
+     3.92,
+     5.21
+    ]
+   },
+   "RA_ID": {
+    "value": -0.59,
+    "ci95": [
+     -0.87,
+     -0.35
+    ]
+   },
+   "RA_OOD": {
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "RA_OOD_distinct": {
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "balanced_ID": {
+    "value": 2.26,
+    "ci95": [
+     1.69,
+     2.84
+    ]
+   },
+   "balanced_OOD": {
+    "value": 2.55,
+    "ci95": [
+     2.01,
+     3.1
+    ]
+   }
+  },
+  "H-H0": {
+   "R1@0.3": {
+    "value": 4.97,
+    "ci95": [
+     4.12,
+     5.83
+    ]
+   },
+   "R1@0.5": {
+    "value": 3.41,
+    "ci95": [
+     2.72,
+     4.13
+    ]
+   },
+   "R1@0.7": {
+    "value": 1.72,
+    "ci95": [
+     1.28,
+     2.23
+    ]
+   },
+   "mIoU": {
+    "value": 3.29,
+    "ci95": [
+     2.74,
+     3.86
+    ]
+   },
+   "RA_ID": {
+    "value": -0.59,
+    "ci95": [
+     -0.87,
+     -0.35
+    ]
+   },
+   "RA_OOD": {
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "RA_OOD_distinct": {
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "balanced_ID": {
+    "value": 1.41,
+    "ci95": [
+     1.05,
+     1.79
+    ]
+   },
+   "balanced_OOD": {
+    "value": 1.71,
+    "ci95": [
+     1.36,
+     2.06
+    ]
+   }
+  },
+  "H0-D1": {
+   "R1@0.3": {
+    "value": 0.35,
+    "ci95": [
+     -0.24,
+     0.95
+    ]
+   },
+   "R1@0.5": {
+    "value": 1.69,
+    "ci95": [
+     0.92,
+     2.54
+    ]
+   },
+   "R1@0.7": {
+    "value": 2.8,
+    "ci95": [
+     1.94,
+     3.66
+    ]
+   },
+   "mIoU": {
+    "value": 1.3,
+    "ci95": [
+     0.95,
+     1.63
+    ]
+   },
+   "RA_ID": {
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "RA_OOD": {
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "RA_OOD_distinct": {
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "balanced_ID": {
+    "value": 0.85,
+    "ci95": [
+     0.46,
+     1.27
+    ]
+   },
+   "balanced_OOD": {
+    "value": 0.85,
+    "ci95": [
+     0.46,
+     1.27
+    ]
+   }
+  },
+  "H-D0": {
+   "R1@0.3": {
+    "value": -8.2,
+    "ci95": [
+     -9.28,
+     -7.18
+    ]
+   },
+   "R1@0.5": {
+    "value": -5.48,
+    "ci95": [
+     -6.41,
+     -4.57
+    ]
+   },
+   "R1@0.7": {
+    "value": -3.01,
+    "ci95": [
+     -3.69,
+     -2.41
+    ]
+   },
+   "mIoU": {
+    "value": -5.39,
+    "ci95": [
+     -6.09,
+     -4.71
+    ]
+   },
+   "RA_ID": {
+    "value": 62.45,
+    "ci95": [
+     60.57,
+     64.43
+    ]
+   },
+   "RA_OOD": {
+    "value": 53.87,
+    "ci95": [
+     51.03,
+     56.59
+    ]
+   },
+   "RA_OOD_distinct": {
+    "value": 53.74,
+    "ci95": [
+     51.02,
+     56.38
+    ]
+   },
+   "balanced_ID": {
+    "value": 28.48,
+    "ci95": [
+     27.49,
+     29.5
+    ]
+   },
+   "balanced_OOD": {
+    "value": 24.19,
+    "ci95": [
+     22.72,
+     25.57
+    ]
+   }
+  }
+ },
+ "bootstrap": {
+  "reps": 2000,
+  "seed": 20261213,
+  "unit": "video"
+ },
+ "published": {
+  "UniVTG": {
+   "R1@0.5": 60.22,
+   "R1@0.7": 38.55,
+   "RA_ID": 0.0,
+   "RA_OOD": 0.0,
+   "balanced_ID": 30.11,
+   "balanced_OOD": 30.11
+  },
+  "UniVTG-SVM": {
+   "R1@0.5": 53.47,
+   "R1@0.7": 33.49,
+   "RA_ID": 35.89,
+   "RA_OOD": 50.4,
+   "balanced_ID": 44.68,
+   "balanced_OOD": 51.935
+  },
+  "UniVTG-NA": {
+   "R1@0.5": 55.54,
+   "R1@0.7": 35.11,
+   "RA_ID": 64.11,
+   "RA_OOD": 100.0,
+   "balanced_ID": 59.825,
+   "balanced_OOD": 77.77
+  },
+  "CG-DETR": {
+   "R1@0.5": 57.53,
+   "R1@0.7": 35.67,
+   "RA_ID": 0.0,
+   "RA_OOD": 0.0,
+   "balanced_ID": 28.765,
+   "balanced_OOD": 28.765
+  },
+  "CG-DETR-SVM": {
+   "R1@0.5": 43.79,
+   "R1@0.7": 28.44,
+   "RA_ID": 82.9,
+   "RA_OOD": 74.52,
+   "balanced_ID": 63.345,
+   "balanced_OOD": 59.155
+  },
+  "CG-DETR-NA": {
+   "R1@0.5": 50.05,
+   "R1@0.7": 32.34,
+   "RA_ID": 71.96,
+   "RA_OOD": 100.0,
+   "balanced_ID": 61.005,
+   "balanced_OOD": 75.025
+  },
+  "QD-DETR": {
+   "R1@0.5": 59.11,
+   "R1@0.7": 36.75,
+   "RA_ID": 0.0,
+   "RA_OOD": 0.0,
+   "balanced_ID": 29.555,
+   "balanced_OOD": 29.555
+  },
+  "QD-DETR-SVM": {
+   "R1@0.5": 46.67,
+   "R1@0.7": 30.05,
+   "RA_ID": 76.91,
+   "RA_OOD": 81.59,
+   "balanced_ID": 61.79,
+   "balanced_OOD": 64.13
+  },
+  "QD-DETR-NA": {
+   "R1@0.5": 55.19,
+   "R1@0.7": 34.89,
+   "RA_ID": 55.91,
+   "RA_OOD": 100.0,
+   "balanced_ID": 55.55,
+   "balanced_OOD": 77.595
+  }
+ },
+ "claims": {
+  "C1": {
+   "rule": "H balanced_ID CI lower bound > best published balanced_ID (CG-DETR-SVM 63.345)",
+   "H_balanced_ID": {
+    "value": 74.4,
+    "ci95": [
+     73.25,
+     75.54
+    ]
+   },
+   "holds": true
+  },
+  "C2": {
+   "R1@0.5": {
+    "published_UniVTG-NA": 55.54,
+    "H": {
+     "value": 55.75,
+     "ci95": [
+      53.64,
+      57.82
+     ]
+    },
+    "verdict": "not distinguishable"
+   },
+   "R1@0.7": {
+    "published_UniVTG-NA": 35.11,
+    "H": {
+     "value": 32.93,
+     "ci95": [
+      30.98,
+      34.81
+     ]
+    },
+    "verdict": "below"
+   },
+   "RA_ID": {
+    "published_UniVTG-NA": 64.11,
+    "H": {
+     "value": 93.04,
+     "ci95": [
+      92.12,
+      93.87
+     ]
+    },
+    "verdict": "above"
+   }
+  },
+  "C3": {
+   "H-D1_balanced_ID": {
+    "value": 2.26,
+    "ci95": [
+     1.69,
+     2.84
+    ]
+   },
+   "verdict": "harness improves on direct use"
+  },
+  "C4": {
+   "H_RA_OOD": {
+    "value": 99.6,
+    "ci95": [
+     99.19,
+     99.89
+    ]
+   },
+   "H_RA_OOD_distinct": {
+    "value": 99.55,
+    "ci95": [
+     99.14,
+     99.87
+    ]
+   },
+   "published_best": 100.0
+  }
+ },
+ "cost": {
+  "ledger_calls": 22011,
+  "calls_by_task": {
+   "localize": 9077,
+   "decide": 8996,
+   "rescue_verify": 3938
+  },
+  "median_seconds": {
+   "localize": 2.63,
+   "decide": 2.14
+  },
+  "median_tokens_per_call": {
+   "localize": 2121,
+   "decide": 2133
+  },
+  "active_hours": 3.13,
+  "active_hours_rule": "sum of gaps between consecutive call reservations, gaps of 10 minutes or more (pauses, the overnight wait before the retry pass) left out",
+  "concurrency": 8
+ },
+ "privacy": "Aggregates only. Charades media, queries and per-row replies stay private (Charades licence)."
+}
