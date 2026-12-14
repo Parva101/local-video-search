@@ -269,6 +269,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         spec = analysis.description_spec(config)
         return {"model": spec["model_id"], "description_config_key": store._description_key(spec),
                 "uploads_enabled": config.upload_write_root is not None,
+                "descriptions_enabled": analysis.verifier_configured(config),
                 "grounding_enabled": config.grounding_base_url is not None,
                 "grounding_max_seconds": grounding.MAX_CLIP_SECONDS,
                 "upload_max_bytes": config.upload_max_bytes}
@@ -278,12 +279,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         config = request.app.state.settings
         if config.upload_write_root is None:
             raise HTTPException(503, "Upload storage is not configured")
-        analysis.client(config)
+        # With no vision model configured, an upload is imported only; visual and speech indexing
+        # run locally and are started from the library.
+        describe = analysis.verifier_configured(config)
+        if describe:
+            analysis.client(config)
         job = await uploads.save_upload(request, config.upload_write_root, config.media_root,
-                                        config.database_url, analysis.description_spec(config), filename,
+                                        config.database_url, analysis.description_spec(config) if describe else None, filename,
                                         upload_id=request.headers.get("X-Upload-ID"), max_bytes=config.upload_max_bytes,
                                         read_root=config.upload_read_root)
-        return {"job": job}
+        return {"job": job, "auto_description": describe}
 
     @app.post("/imports", status_code=202)
     def import_sources(body: ImportRequest, request: Request):

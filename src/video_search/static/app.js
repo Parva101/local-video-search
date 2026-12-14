@@ -57,19 +57,26 @@ function hasReadyTranscript(recordingId) {
   return state.transcriptBuilds.some((item) => item.recording_id === recordingId && item.state === "ready");
 }
 
+function hasReadyVisual(recordingId) {
+  return state.visualBuilds.some((item) => item.recording_id === recordingId && item.state === "ready");
+}
+
 function anyReadyIndex() {
   return activeBuild(state.selected)?.state === "ready" || hasReadyTranscript(state.selected)
-      || state.builds.some((item) => item.state === "ready");
+      || state.builds.some((item) => item.state === "ready") || state.visualBuilds.some((item) => item.state === "ready");
+}
+
+function canAsk(recordingId) {
+  return activeBuild(recordingId)?.state === "ready" || hasReadyTranscript(recordingId) || hasReadyVisual(recordingId);
 }
 
 function setButtons() {
-  byId("search-policy").disabled = state.queryBusy || byId("search-path").value === "speech";
+  byId("search-policy").disabled = state.queryBusy || byId("search-path").value !== "description";
   byId("upload-button").disabled = state.uploadBusy || !state.file || !state.config?.uploads_enabled;
   byId("video-file").disabled = state.uploadBusy;
   byId("upload-button").textContent = state.uploadBusy ? "Uploading…" : "Upload & index";
   byId("ask-button").disabled = state.queryBusy
-      || (!byId("all-videos").checked
-          && activeBuild(state.selected)?.state !== "ready" && !hasReadyTranscript(state.selected))
+      || (!byId("all-videos").checked && !canAsk(state.selected))
       || (byId("all-videos").checked && !anyReadyIndex());
   byId("ask-button").textContent = state.queryBusy ? "Checking frames…" : "Find & check ↗";
 }
@@ -142,12 +149,14 @@ function renderLibrary() {
     const meta = node("span", "recording-meta");
     meta.append(node("span", "", timeLabel(recording.metadata.duration_seconds)));
     const labels = {ready: "Ready", running: "Indexing", queued: "Queued", failed: "Index failed"};
-    meta.append(node("span", `status-pill ${build?.state || ""}`, labels[build?.state] || "Not indexed"));
+    const localReady = hasReadyVisual(recording.id) ? "Visual ready" : hasReadyTranscript(recording.id) ? "Speech ready" : null;
+    meta.append(node("span", `status-pill ${build?.state || (localReady ? "ready" : "")}`, labels[build?.state] || localReady || "Not indexed"));
     if (build && build.state !== "ready") meta.append(node("span", "", `${build.completed_windows}/${build.total_windows} windows`));
     button.append(meta);
     button.addEventListener("click", () => selectRecording(recording.id));
     item.append(button);
-    if (!build) {
+    const localIndexes = Boolean(build) || !state.config.descriptions_enabled;
+    if (!build && state.config.descriptions_enabled) {
       const index = node("button", "secondary", "Index with current model");
       index.type = "button";
       index.disabled = state.queryBusy;
@@ -156,25 +165,25 @@ function renderLibrary() {
     }
     const visual = state.visualBuilds.filter((item) => item.recording_id === recording.id);
     const visualState = visual.length ? visual[0].state : null;
-    if (build && !visual.length) {
-      const visualIndex = node("button", "secondary", "Build visual index (for image questions)");
+    if (localIndexes && !visual.length) {
+      const visualIndex = node("button", "secondary", state.config.descriptions_enabled ? "Build visual index (for image questions)" : "Build visual index (no model needed)");
       visualIndex.type = "button";
       visualIndex.disabled = state.queryBusy;
       visualIndex.addEventListener("click", async () => { visualIndex.disabled = true; await visualIndexRecording(recording); });
       item.append(visualIndex);
-    } else if (build && visualState && visualState !== "ready" && visualState !== "failed") {
+    } else if (localIndexes && visualState && visualState !== "ready" && visualState !== "failed") {
       item.append(node("span", "small muted", `Visual index ${visualState === "running" ? "building" : "queued"}…`));
     }
     const transcripts = state.transcriptBuilds.filter((item) => item.recording_id === recording.id);
     const transcriptState = transcripts.length ? transcripts[0].state : null;
-    if (build && !transcripts.length) {
+    if (localIndexes && !transcripts.length) {
       const speechIndex = node("button", "secondary", "Index speech (local ASR)");
       speechIndex.type = "button";
       speechIndex.disabled = state.queryBusy || !recording.metadata?.has_audio;
       if (!recording.metadata?.has_audio) speechIndex.title = "This recording has no audio stream.";
       speechIndex.addEventListener("click", async () => { speechIndex.disabled = true; await speechIndexRecording(recording); });
       item.append(speechIndex);
-    } else if (build && transcriptState && transcriptState !== "ready" && transcriptState !== "failed") {
+    } else if (localIndexes && transcriptState && transcriptState !== "ready" && transcriptState !== "failed") {
       item.append(node("span", "small muted", `Speech index ${transcriptState === "running" ? "building" : "queued"}…`));
     }
     const dateRow = node("div", "recording-date-row");
@@ -197,7 +206,7 @@ function renderLibrary() {
   const selected = selectedRecording();
   const build = activeBuild(state.selected);
   byId("selected-video").textContent = selected
-    ? `${recordingName(selected)} · ${build?.state === "ready" ? "Ready for questions" : "Indexing must finish before questions can run"}`
+    ? `${recordingName(selected)} · ${canAsk(selected.id) ? "Ready for questions" : "Indexing must finish before questions can run"}`
     : "Select an indexed video from your library.";
   setButtons();
 }
@@ -296,7 +305,9 @@ byId("upload-form").addEventListener("submit", async (event) => {
   byId("upload-progress-label").textContent = "Uploading · 0%";
   try {
     const result = await uploadFile(state.file, state.uploadId);
-    byId("upload-message").textContent = "Upload saved. Import and indexing are queued. You can close this page while they run.";
+    byId("upload-message").textContent = result.auto_description
+      ? "Upload saved. Import and indexing are queued. You can close this page while they run."
+      : "Upload saved. Import is queued. No description model is configured, so build the visual or speech index from your library to search.";
     localStorage.setItem("video-search-upload-job", result.job.id);
     await refresh();
   } catch (error) { showError("upload-error", error.message); }
@@ -510,6 +521,22 @@ function countCard(result) {
   return card;
 }
 
+function visualCard(item, rank) {
+  const card = node("article", "answer-card");
+  const top = node("div", "answer-top");
+  top.append(node("span", "answer-label", `Visual match ${rank}`),
+             node("span", `status-pill ${item.source_status === "available" ? "ready" : ""}`, item.source_status === "available" ? "Source available" : item.source_status));
+  card.append(top, node("p", "answer-observation", `Similarity ${item.similarity.toFixed(3)}. Unchecked: ranked by image similarity, not verified by a model.`));
+  const times = node("div", "answer-times");
+  const button = node("button", "timestamp", `▶ ${timeLabel(item.start_seconds)}–${timeLabel(item.end_seconds)}`);
+  button.type = "button";
+  button.setAttribute("aria-label", `Open source video from ${timeLabel(item.start_seconds)} to ${timeLabel(item.end_seconds)}`);
+  button.addEventListener("click", () => playAt(item.media_url, item.start_seconds, item.end_seconds));
+  times.append(button);
+  card.append(times, node("p", "small muted", `From ${item.source_path.split("/").pop()}.`));
+  return card;
+}
+
 function transcriptCard(item) {
   const card = node("article", "answer-card");
   const top = node("div", "answer-top");
@@ -540,7 +567,7 @@ byId("query-form").addEventListener("submit", async (event) => {
   const recording = selectedRecording();
   const allVideos = byId("all-videos").checked;
   if (allVideos && !anyReadyIndex()) { showError("query-error", "No video has a completed index yet."); return; }
-  if (!allVideos && (!recording || (activeBuild(recording.id)?.state !== "ready" && !hasReadyTranscript(recording.id)))) { showError("query-error", "Select a video with a completed index first."); return; }
+  if (!allVideos && (!recording || !canAsk(recording.id))) { showError("query-error", "Select a video with a completed index first."); return; }
   state.queryBusy = true;
   clearAnswers();
   renderLibrary();
@@ -554,6 +581,16 @@ byId("query-form").addEventListener("submit", async (event) => {
       const result = await post("/count-events", {query, max_checks: 60, ...target, ...((scope.start || scope.end) ? {start_date: scope.start, end_date: scope.end} : {})});
       byId("answer-list").append(countCard(result));
       byId("query-progress").textContent = `Observed ${result.count} ${result.count === 1 ? "occurrence" : "occurrences"}; ${result.partitions.checked} of ${result.partitions.total} intervals checked.${result.partitions.complete ? "" : " The scan is partial: unchecked intervals are not proven absent."}${scope.mode !== "all" ? ` Time scope: ${scope.start || "…"}${scope.end && scope.end !== scope.start ? ` to ${scope.end}` : ""}${scope.fromText ? " (detected in your question)" : ""}.` : ""}`;
+      return;
+    }
+    if (searchPath === "visual") {
+      const scope = scopeDates(query);
+      const result = await post("/search", {query, path: "visual", limit: 12, ...target, ...(image ? {image_base64: image} : {}), ...((scope.start || scope.end) ? {start_date: scope.start, end_date: scope.end} : {})});
+      if (!result.results.length) {
+        byId("answer-list").append(node("p", "empty-small", "No visual matches. Build a visual index with the 'Build visual index' button in your library; recordings without one were not searched."));
+      }
+      for (const [index, item] of result.results.entries()) byId("answer-list").append(visualCard(item, index + 1));
+      byId("query-progress").textContent = `${result.results.length} visual ${result.results.length === 1 ? "match" : "matches"}, ranked by image similarity on this computer. No model checked them: a high score is not proof that the event happened.${scope.mode !== "all" ? ` Time scope: ${scope.start || "…"}${scope.end && scope.end !== scope.start ? ` to ${scope.end}` : ""}${scope.fromText ? " (detected in your question)" : ""}.` : ""}`;
       return;
     }
     if (!image && searchPath === "speech") {
@@ -610,8 +647,16 @@ async function start() {
   try {
     state.config = await api("/app-config");
     updatePolicyOptions();
+    if (!state.config.descriptions_enabled) {
+      const description = byId("search-path").querySelector("option[value=description]");
+      description.disabled = true;
+      description.hidden = true;
+      byId("search-path").value = "visual";
+      byId("count-mode").disabled = true;
+      byId("count-mode").parentElement.title = "Counting needs a configured vision model.";
+    }
     state.selected = localStorage.getItem("video-search-selected");
-    byId("model-name").textContent = `Model · ${state.config.model}`;
+    byId("model-name").textContent = state.config.descriptions_enabled ? `Model · ${state.config.model}` : "No model configured · local search";
     byId("file-note").textContent = `Video files · up to ${(state.config.upload_max_bytes / 1073741824).toFixed(0)} GB per upload`;
     if (!state.config.uploads_enabled) showError("upload-error", "Uploads are not enabled. Check the server upload storage and model settings.");
     await refresh();

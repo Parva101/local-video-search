@@ -1,0 +1,42 @@
+{
+ "task": "No-key browser use: a GitHub clone with only VIDEO_DIRECTORY set, no model endpoint, no API key.",
+ "date": "2026-12-13",
+ "bug_found": {
+  "steps": "git clone from GitHub (964d52c); cp .env.example .env; set VIDEO_DIRECTORY only; compose up; download encoder and text encoder; open the page; upload the demo video",
+  "result": "HTTP 503 'Configure the selected vision endpoint before using the model' on upload. The visual and speech index buttons appeared only after a description index, and questions always used description search, so a no-key user could not search in the browser. .env.example promised that visual, speech and subtitle search run with only VIDEO_DIRECTORY."
+ },
+ "fix": "Uploads import without queuing a description index when no vision model is configured (response field auto_description, /app-config descriptions_enabled). The library shows 'Build visual index (no model needed)' and 'Index speech (local ASR)' without a description build. New browser search path 'Visual similarity (no model needed)' calls /search and shows unchecked candidates with playback. Model-only controls (description path, counting) are disabled without a model; the header reads 'No model configured · local search'.",
+ "browser_check": {
+  "tool": "Playwright Chromium, page CSP on",
+  "checks": {
+   "default_path_visual": true,
+   "description_option_hidden": true,
+   "count_disabled": true,
+   "upload_ok_without_model": true,
+   "empty_input_no_request": true,
+   "double_submit_one_request": true,
+   "payload_visual": true,
+   "playback_seeked": true,
+   "refresh_keeps_selection": true,
+   "refresh_path_visual": true,
+   "refresh_can_ask": true,
+   "zero_console_errors": true
+  },
+  "upload_message": "Upload saved. Import is queued. No description model is configured, so build the visual or speech index from your library to search.",
+  "model_label": "No model configured · local search",
+  "library_buttons": [
+   "upload-demo.mp400:22.0Not indexed",
+   "Build visual index (no model needed)",
+   "Index speech (local ASR)"
+  ],
+  "progress": "3 visual matches, ranked by image similarity on this computer. No model checked them: a high score is not proof that the event happened.",
+  "first_card": "VISUAL MATCH 1\nSource available\n\nSimilarity 0.153. Unchecked: ranked by image similarity, not verified by a model.\n\n▶ 00:08.0–00:18.0\n\nFrom upload-demo.mp4.",
+  "player_time_after_click": 8,
+  "search_posts_for_double_click": 1
+ },
+ "api_test": "tests/test_web.py::test_upload_without_a_vision_model_imports_only",
+ "limits": [
+  "Visual similarity is an unchecked ranking; the cards say so.",
+  "The demo video has no audio, so the speech button was correctly disabled; speech search itself is covered by tests/test_speech*.py and evaluation/speech-search-e2e-results.json."
+ ]
+}

@@ -23,13 +23,13 @@ docker compose run --rm --no-deps worker python -m video_search.encoder download
 docker compose run --rm --no-deps worker python -m video_search.text_encoder download
 ```
 
-Open http://localhost:8000. Upload or import a video, build its visual index, and ask a question. Visual search works now with no model endpoint and no API key.
+Open http://localhost:8000. Upload a video, press **Build visual index**, and ask a question. With no model endpoint and no API key, the browser offers visual similarity search and (for videos with audio) local speech search. Descriptions, model-checked answers, counting and grounding need a model endpoint.
 
 Optional local models: `python -m video_search.speech download` (speech search) and `python -m video_search.reranker download` (reranking), run the same way.
 
 ## Connect a model (optional)
 
-Descriptions, frame checks and grounding use a model endpoint that you choose. Any OpenAI-compatible chat API works. Set it in `.env`, then run `docker compose up -d --wait` again.
+Descriptions, frame checks and grounding use a model endpoint that you choose: an OpenAI-compatible chat API that accepts images (grounding also needs video input). The client sends vLLM-style fields (`chat_template_kwargs`, `seed`); the setups below were tested, and other providers may reject those fields. Set the endpoint in `.env`, then run `docker compose up -d --wait` again.
 
 | Feature | Settings | Tested with |
 | --- | --- | --- |

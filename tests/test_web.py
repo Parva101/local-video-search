@@ -87,3 +87,25 @@ def test_browser_upload_import_and_follow_on_job_survive_refresh(database_url, v
         assert len(store.list_jobs(database_url)) == 2
         assert Path(upload_root, job["source_path"].removeprefix(media.UPLOAD_PREFIX)).read_bytes() == body
         assert not (root / "__uploads").exists()
+
+
+def test_upload_without_a_vision_model_imports_only(database_url, video_file):
+    root = video_file.parent
+    upload_root = root / "upload-volume-no-model"
+    upload_root.mkdir()
+    settings = Settings(database_url, root, upload_write_root=upload_root, upload_read_root=upload_root)
+    headers = {"Content-Type": "application/octet-stream", "X-Upload-ID": str(uuid4()), "Origin": "http://testserver"}
+    with TestClient(create_app(settings)) as api:
+        config = api.get("/app-config").json()
+        assert config["uploads_enabled"] and not config["descriptions_enabled"]
+        uploaded = api.post("/uploads?filename=sample.mp4", content=video_file.read_bytes(), headers=headers)
+        assert uploaded.status_code == 202, uploaded.text
+        assert uploaded.json()["auto_description"] is False
+        job = uploaded.json()["job"]
+    assert process_one(settings)
+    with TestClient(create_app(settings)) as refreshed:
+        imported = refreshed.get(f"/jobs/{job['id']}").json()
+        assert imported["state"] == "succeeded", imported
+        recording_id = imported["result"]["recording_id"]
+        assert refreshed.get(f"/description-indexes?recording_id={recording_id}").json() == []
+        assert [item["kind"] for item in store.list_jobs(database_url)] == ["import"]
